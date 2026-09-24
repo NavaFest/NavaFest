@@ -18,7 +18,13 @@ class NavarraFestApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.red),
         useMaterial3: true,
       ),
-      home: const EventosPage(),
+      locale: const Locale('es', 'ES'),
+      initialRoute: '/',
+      routes: {
+        '/': (context) => const LoginScreen(),
+        '/register': (context) => const RegisterScreen(),
+        '/festividades': (context) => const FestividadesPage(),
+      },
     );
   }
 }
