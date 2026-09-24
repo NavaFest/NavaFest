@@ -1,0 +1,57 @@
+from sqlalchemy import Column, BigInteger, String, Date, DateTime, Numeric, ForeignKey, text
+from sqlalchemy.orm import relationship
+from database import Base
+
+AHORA_UTC = text("timezone('utc'::text, now())") 
+
+
+class Usuario(Base):
+    __tablename__ = "usuarios"
+
+    id_usuario = Column(BigInteger, primary_key=True)
+    nombre_usuario = Column(String, nullable=False)
+    email = Column(String, nullable=False)
+    contrasena_hash = Column(String, nullable=False)
+    fecha_registro = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+    ultima_modificacion = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+
+    asistencias = relationship("Asistencia", back_populates="usuario")  # Asistencias del usuario
+
+
+class Municipio(Base):
+    __tablename__ = "municipios"
+
+    id_municipio = Column(BigInteger, primary_key=True)
+    nombre_municipio = Column(String, nullable=False)
+    latitud = Column(Numeric, nullable=True)
+    longitud = Column(Numeric, nullable=True)
+    fecha_registro = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+    ultima_modificacion = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+
+    fiestas = relationship("Fiesta", back_populates="municipio")  # fiestas que se celebran en este municipio
+
+
+class Fiesta(Base):
+    __tablename__ = "fiestas"
+
+    id_fiesta = Column(BigInteger, primary_key=True)
+    id_municipio = Column(BigInteger, ForeignKey("municipios.id_municipio"), nullable=False)
+    nombre_fiesta = Column(String, nullable=False)
+    fecha_inicio = Column(Date, nullable=False)
+    fecha_fin = Column(Date, nullable=False)
+    fecha_registro = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+    ultima_modificacion = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+
+    municipio = relationship("Municipio", back_populates="fiestas")
+    asistencias = relationship("Asistencia", back_populates="fiesta")  # usuarios que van a esta fiesta
+
+
+class Asistencia(Base): #Relacion entre Usuarios y sus fiestas a las que asisten
+    __tablename__ = "asistencias"
+
+    id_usuario = Column(BigInteger, ForeignKey("usuarios.id_usuario"), primary_key=True)
+    id_fiesta = Column(BigInteger, ForeignKey("fiestas.id_fiesta"), primary_key=True)
+    fecha_confirmacion = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+
+    usuario = relationship("Usuario", back_populates="asistencias")
+    fiesta = relationship("Fiesta", back_populates="asistencias")
