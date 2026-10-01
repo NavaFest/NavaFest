@@ -11,4 +11,3 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 # Crea el 'engine' que tu main.py está intentando importar
 engine = create_engine(DATABASE_URL)
 
-
