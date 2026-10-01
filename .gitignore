@@ -2,6 +2,7 @@
 BackEnd/venv/
 __pycache__/
 *.pyc
+.env
 
 # Flutter/Dart
 FrontEnd/**/build/
