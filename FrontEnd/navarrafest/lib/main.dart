@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'login_screen.dart';
+import 'register_screen.dart';
 
 void main() {
   runApp(const NavarraFestApp());
@@ -17,7 +19,12 @@ class NavarraFestApp extends StatelessWidget {
         useMaterial3: true,
       ),
       locale: const Locale('es', 'ES'),
-      home: const FestividadesPage(),
+      initialRoute: '/',
+      routes: {
+        '/': (context) => const LoginScreen(),
+        '/register': (context) => const RegisterScreen(),
+        '/festividades': (context) => const FestividadesPage(),
+      },
     );
   }
 }
