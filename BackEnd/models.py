@@ -1,8 +1,13 @@
+from datetime import datetime, timezone
 from sqlalchemy import Column, BigInteger, String, Date, DateTime, Numeric, ForeignKey, text
 from sqlalchemy.orm import relationship
 from database import Base
 
-AHORA_UTC = text("timezone('utc'::text, now())") 
+AHORA_UTC = text("timezone('utc'::text, now())")
+
+
+def ahora():  # fecha y hora actual en UTC, la usa Usuario al crearse
+    return datetime.now(timezone.utc)
 
 
 class Usuario(Base):
@@ -12,8 +17,13 @@ class Usuario(Base):
     nombre_usuario = Column(String, nullable=False)
     email = Column(String, nullable=False)
     contrasena_hash = Column(String, nullable=False)
-    fecha_registro = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
-    ultima_modificacion = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+    nombre = Column(String, nullable=True)  # datos personales, solo informativos (no sirven para el login)
+    apellido1 = Column(String, nullable=True)
+    apellido2 = Column(String, nullable=True)
+    sexo = Column(String, nullable=True)
+    fecha_nacimiento = Column(Date, nullable=True)
+    fecha_registro = Column(DateTime(timezone=True), nullable=False, default=ahora, server_default=AHORA_UTC)
+    ultima_modificacion = Column(DateTime(timezone=True), nullable=False, default=ahora, server_default=AHORA_UTC)
 
     asistencias = relationship("Asistencia", back_populates="usuario")  # Asistencias del usuario
 
