@@ -1,16 +1,16 @@
 import os
-import time  # para calcular cuándo caduca el token
+import time 
 from fastapi import APIRouter, HTTPException
 import bcrypt
-from sqlalchemy import or_  # para buscar por una cosa O por otra
-from jose import jwt  # para crear el token JWT
+from sqlalchemy import or_ 
+from jose import jwt  
 from database import SessionLocal
 from models import Usuario
 from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut
 
-router = APIRouter(prefix="/auth", tags=["auth"])
+router = APIRouter(prefix="/auth", tags=["auth"]) #--> Ruta auth
 
-SECRET_KEY = os.getenv("SECRET_KEY")  # clave secreta para firmar los tokens (está en el .env)
+SECRET_KEY = os.getenv("SECRET_KEY")  # clave secreta Tokens
 
 
 @router.post("/registro", response_model=UsuarioOut)  # POST /auth/registro
@@ -18,12 +18,12 @@ def registrar_usuario(datos: UsuarioCreate):
     db = SessionLocal()
 
     ya_existe = db.query(Usuario).filter(Usuario.email == datos.email).first()  # evita emails duplicados
-    if ya_existe:
+    if ya_existe: #si ya existe email
         db.close()
         raise HTTPException(status_code=400, detail="Email ya registrado")
 
     nombre_ocupado = db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first()  # evita nombres duplicados
-    if nombre_ocupado:
+    if nombre_ocupado: #si ya existe username
         db.close()
         raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
 
@@ -33,11 +33,6 @@ def registrar_usuario(datos: UsuarioCreate):
         nombre_usuario=datos.nombre_usuario,
         email=datos.email,
         contrasena_hash=hash_bytes.decode("utf-8"),
-        nombre=datos.nombre,
-        apellido1=datos.apellido1,
-        apellido2=datos.apellido2,
-        sexo=datos.sexo,
-        fecha_nacimiento=datos.fecha_nacimiento,
     )
     db.add(nuevo_usuario)  # marca el nuevo usuario para guardar
     db.commit()  #Guarda en base de datos
