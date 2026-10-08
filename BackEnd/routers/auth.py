@@ -1,12 +1,13 @@
 import os
 import time 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 import bcrypt
-from sqlalchemy import or_ 
-from jose import jwt  
+from sqlalchemy import or_
+from jose import jwt
 from database import SessionLocal
 from models import Usuario
 from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut
+from seguridad import get_usuario_actual  # el portero que comprueba el token
 
 router = APIRouter(prefix="/auth", tags=["auth"]) #--> Ruta auth
 
@@ -69,3 +70,8 @@ def login(datos: LoginRequest):
     token = jwt.encode(contenido_token, SECRET_KEY, algorithm="HS256")
 
     return {"access_token": token, "token_type": "bearer"}
+
+
+@router.get("/me", response_model=UsuarioOut)  # GET /auth/me  (ruta PROTEGIDA: necesita token)
+def mi_perfil(usuario: Usuario = Depends(get_usuario_actual)):
+    return usuario  # el portero ya ha comprobado el token y nos da el usuario
