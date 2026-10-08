@@ -161,7 +161,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       // Desplegable de Sexo
                       Expanded(
                         child: DropdownButtonFormField<String>(
-                          value: _selectedSex,
+                          initialValue: _selectedSex,
                           decoration: InputDecoration(
                             labelText: 'Sexo',
                             prefixIcon: const Icon(
