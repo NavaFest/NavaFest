@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:navarrafest/services/api_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -137,6 +138,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: 30), // Añadimos un pequeño espacio
+
+              // --- NUEVO BOTÓN DE PRUEBA ---
+              ElevatedButton.icon(
+                onPressed: () async {
+                  await ApiService.probarConexion();
+                },
+                icon: const Icon(Icons.cloud_sync),
+                label: const Text('Probar conexión a Python'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.blue.shade800,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
                 ),
               ),
             ],
