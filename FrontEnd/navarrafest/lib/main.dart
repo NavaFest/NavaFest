@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart'; // Importante para el calendario en español
+import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'login_screen.dart';
+import 'register_screen.dart';
 import 'fiestas_lista_screen.dart';
 
 void main() {
@@ -16,7 +18,7 @@ class NavaFestApp extends StatelessWidget {
       title: 'NavaFest',
       debugShowCheckedModeBanner: false,
 
-      // CONFIGURACIÓN DE IDIOMA ESPAÑOL (Lunes a Domingo)
+      // CONFIGURACIÓN DE IDIOMA ESPAÑOL
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
@@ -26,7 +28,16 @@ class NavaFestApp extends StatelessWidget {
       locale: const Locale('es', 'ES'),
 
       theme: ThemeData(primarySwatch: Colors.red, useMaterial3: false),
-      home: const ListaFiestasScreen(),
+
+      // Ruta inicial al abrir la app
+      initialRoute: '/',
+
+      // TABLA DE RUTAS NOMBRADAS
+      routes: {
+        '/': (context) => const LoginScreen(),
+        '/register': (context) => const RegisterScreen(),
+        '/festividades': (context) => const ListaFiestasScreen(),
+      },
     );
   }
 }

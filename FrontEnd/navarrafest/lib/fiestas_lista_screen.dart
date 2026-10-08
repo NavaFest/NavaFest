@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'settings_screen.dart';
+
 //import 'mapa_fiestas_screen.dart';
 
 // Modelo de datos para las Fiestas
@@ -174,7 +176,68 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.person, color: Colors.white),
-            onPressed: () {},
+            onPressed: () {
+              List<Map<String, String>> confirmadas = [];
+
+              // Fechas calculadas en formato dd/MM/yyyy
+              DateTime ahora = DateTime.now();
+              String fechaHoy = DateFormat('dd/MM/yyyy').format(ahora);
+              String fechaManana = DateFormat('dd/MM/yyyy')
+                  .format(ahora.add(const Duration(days: 1)));
+
+              // Cálculo del fin de semana (Sábado)
+              int diasHastaSabado = DateTime.saturday - ahora.weekday;
+              String fechaFinde = DateFormat('dd/MM/yyyy').format(
+                ahora.add(
+                  Duration(days: diasHastaSabado < 0 ? 0 : diasHastaSabado),
+                ),
+              );
+
+              String fechaCustom = DateFormat('dd/MM/yyyy')
+                  .format(_fechaSeleccionada);
+
+              // Recopilar confirmaciones asignando la fecha correspondiente
+              for (var f in _fiestasHoy) {
+                if (f.asistire) {
+                  confirmadas.add({
+                    'nombre': f.nombreMunicipio,
+                    'fecha': fechaHoy,
+                  });
+                }
+              }
+              for (var f in _fiestasManana) {
+                if (f.asistire) {
+                  confirmadas.add({
+                    'nombre': f.nombreMunicipio,
+                    'fecha': fechaManana,
+                  });
+                }
+              }
+              for (var f in _fiestasFinde) {
+                if (f.asistire) {
+                  confirmadas.add({
+                    'nombre': f.nombreMunicipio,
+                    'fecha': fechaFinde,
+                  });
+                }
+              }
+              for (var f in _fiestasCustom) {
+                if (f.asistire) {
+                  confirmadas.add({
+                    'nombre': f.nombreMunicipio,
+                    'fecha': fechaCustom,
+                  });
+                }
+              }
+
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      AjustesScreen(fiestasConfirmadas: confirmadas),
+                ),
+              );
+            },
           ),
         ],
       ),

@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:navarrafest/main.dart';
 
 void main() {
-  testWidgets('Muestra la lista de eventos y marca favoritos', (WidgetTester tester) async {
-    await tester.pumpWidget(const NavarraFestApp());
+  testWidgets('Muestra la lista de eventos y marca favoritos', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const NavaFestApp());
 
     expect(find.text('NavarraFest'), findsOneWidget);
     expect(find.text('Encierro'), findsOneWidget);
