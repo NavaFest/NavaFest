@@ -17,7 +17,7 @@ class Usuario(Base):
     nombre_usuario = Column(String, nullable=False)
     email = Column(String, nullable=False)
     contrasena_hash = Column(String, nullable=False)
-    nombre = Column(String, nullable=True)  # datos personales, solo informativos (no sirven para el login)
+    nombre = Column(String, nullable=True)  
     apellido1 = Column(String, nullable=True)
     apellido2 = Column(String, nullable=True)
     sexo = Column(String, nullable=True)
