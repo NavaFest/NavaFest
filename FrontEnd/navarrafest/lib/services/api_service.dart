@@ -1,58 +1,46 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
-from database import engine, Base, SessionLocal
-import models
-from routers import municipios, auth, fiestas
-from pydantic import BaseModel
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
-Base.metadata.create_all(bind=engine)
+class ApiService {
+  static const String baseUrl = 'https://navafest.onrender.com';
 
-app = FastAPI()
+  // INSERTAR (POST)
+  static Future<void> insertarMunicipioPrueba(String nombre) async {
+    try {
+      final url = Uri.parse('$baseUrl/test/municipio');
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'nombre_municipio': nombre}),
+      );
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+      if (response.statusCode == 200) {
+        print('✅ [INSERTADO EN BBDD]: ${response.body}');
+      } else {
+        print('❌ Error insertando: ${response.statusCode} - ${response.body}');
+      }
+    } catch (e) {
+      print('❌ Error de conexión: $e');
+    }
+  }
 
-app.include_router(municipios.router)
-app.include_router(auth.router)
-app.include_router(fiestas.router)
+  // CONSULTAR (GET)
+  static Future<void> consultarMunicipiosPrueba() async {
+    try {
+      final url = Uri.parse('$baseUrl/test/municipios');
+      final response = await http.get(url);
 
-# --- MODELO Y RUTAS DE PRUEBA RÁPIDA ---
-class MunicipioIn(BaseModel):
-    nombre_municipio: str
-
-@app.post("/test/municipio")
-def insertar_municipio_test(data: MunicipioIn):
-    db = SessionLocal()
-    try:
-        nuevo = models.Municipio(nombre_municipio=data.nombre_municipio)
-        db.add(nuevo)
-        db.commit()
-        db.refresh(nuevo)
-        return {"ok": True, "id": nuevo.id_municipio, "nombre": nuevo.nombre_municipio}
-    finally:
-        db.close()
-
-@app.get("/test/municipios")
-def consultar_municipios_test():
-    db = SessionLocal()
-    try:
-        resultado = db.query(models.Municipio).all()
-        return [{"id": m.id_municipio, "nombre": m.nombre_municipio} for m in resultado]
-    finally:
-        db.close()
-
-@app.get("/")  
-def read_root():
-    return {"mensaje": "NavaFest API funcionando"}
-
-@app.get("/test-db")
-def test_db():
-    with engine.connect() as conn:  
-        conn.execute(text("SELECT 1"))  
-    return {"conexion": "ok", "mensaje": "Modelos cargados y conexión perfecta"}
+      if (response.statusCode == 200) {
+        final List lista = jsonDecode(response.body);
+        print('📋 [CONSULTA DESDE BBDD] (${lista.length} municipios encontrados):');
+        for (var m in lista) {
+          print('  - ID: ${m['id']} | Nombre: ${m['nombre']}');
+        }
+      } else {
+        print('❌ Error consultando: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('❌ Error de conexión: $e');
+    }
+  }
+}

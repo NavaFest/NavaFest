@@ -140,21 +140,36 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 30), // Añadimos un pequeño espacio
+              const SizedBox(height: 30), 
 
-              // --- NUEVO BOTÓN DE PRUEBA ---
+              // 🟢 BOTÓN INSERCIÓN (NUEVO)
               ElevatedButton.icon(
                 onPressed: () async {
-                  await ApiService.probarConexion();
+                  await ApiService.insertarMunicipioPrueba("Pamplona / Iruña");
                 },
-                icon: const Icon(Icons.cloud_sync),
-                label: const Text('Probar conexión a Python'),
+                icon: const Icon(Icons.add_location_alt),
+                label: const Text('1. Probar Inserción (Pamplona)'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue.shade800,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
+                  backgroundColor: Colors.green.shade700, 
+                  foregroundColor: Colors.white
                 ),
               ),
+
+              const SizedBox(height: 10),
+
+              // 🟣 BOTÓN CONSULTA (NUEVO)
+              ElevatedButton.icon(
+                onPressed: () async {
+                  await ApiService.consultarMunicipiosPrueba();
+                },
+                icon: const Icon(Icons.list_alt),
+                label: const Text('2. Probar Consulta (Listar)'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.indigo.shade700, 
+                  foregroundColor: Colors.white
+                ),
+              ),
+              
             ],
           ),
         ),
