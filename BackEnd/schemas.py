@@ -27,7 +27,7 @@ class UsuarioOut(BaseModel):  # lo que la API devuelve postLogin o postRegistro
         from_attributes = True
 
 
-class MunicipioOut(BaseModel):  # datos de un municipio
+class MunicipioOut(BaseModel):  # datos de  municipio
     id_municipio: int
     nombre_municipio: str
     latitud: Optional[float] = None
@@ -37,7 +37,7 @@ class MunicipioOut(BaseModel):  # datos de un municipio
         from_attributes = True
 
 
-class FiestaOut(BaseModel):  # una fiesta con datos del municipio al que pertenece
+class FiestaOut(BaseModel):  # Fiesta sus datos y  municipio
     id_fiesta: int
     nombre_fiesta: str
     fecha_inicio: date

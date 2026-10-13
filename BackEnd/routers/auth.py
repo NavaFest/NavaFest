@@ -7,7 +7,7 @@ from jose import jwt
 from database import SessionLocal
 from models import Usuario
 from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut
-from seguridad import get_usuario_actual  # el portero que comprueba el token
+from seguridad import get_usuario_actual  # funcion que comprueba el token que proviene de seguridad.py
 
 router = APIRouter(prefix="/auth", tags=["auth"]) #--> Ruta auth
 
@@ -72,6 +72,6 @@ def login(datos: LoginRequest):
     return {"access_token": token, "token_type": "bearer"}
 
 
-@router.get("/me", response_model=UsuarioOut)  # GET /auth/me  (ruta PROTEGIDA: necesita token)
+@router.get("/me", response_model=UsuarioOut)  # GET /auth/me  
 def mi_perfil(usuario: Usuario = Depends(get_usuario_actual)):
-    return usuario  # el portero ya ha comprobado el token y nos da el usuario
+    return usuario  #una vez comprobado el token devuelve usuario
