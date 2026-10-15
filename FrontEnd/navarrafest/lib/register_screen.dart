@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:navarrafest/services/api_service.dart'; 
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -243,23 +244,55 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 28),
 
-                  // Botón Confirmar Registro
+// Botón Confirmar Registro
                   ElevatedButton(
-                    onPressed: () {
-                      // 1. Mostrar un mensaje de confirmación flotante
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            '¡Cuenta creada correctamente! Inicia sesión para continuar.',
-                          ),
-                          backgroundColor: Colors.green,
-                        ),
+                    onPressed: () async {
+                      // 1. Recoger los datos de los campos
+                      final nombre = _firstNameController.text.trim();
+                      final apellido1 = _firstLastNameController.text.trim();
+                      final apellido2 = _secondLastNameController.text.trim(); // Puede estar vacío
+                      final email = _emailController.text.trim();
+                      final usuario = _usernameController.text.trim();
+                      final contrasena = _passwordController.text.trim();
+
+                      // 2. Validar campos obligatorios
+                      if (nombre.isEmpty || apellido1.isEmpty || email.isEmpty || 
+                          usuario.isEmpty || contrasena.isEmpty || _birthDate == null || _selectedSex == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Por favor, rellena todos los campos obligatorios')),
+                        );
+                        return;
+                      }
+
+                      // 3. Formatear la fecha para Python (AAAA-MM-DD)
+                      final fechaPython = '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}';
+
+                      // 4 y 5. Enviar a la base de datos (con la palabra exacta)
+                      final exito = await ApiService.registrarUsuario(
+                        usuario, email, contrasena, nombre, apellido1, apellido2, _selectedSex!, fechaPython
                       );
 
-                      // 2. Volver a la pantalla de inicio de sesión
-                      Navigator.pop(context);
-                      // O si prefieres reemplazar la ruta actual:
-                      // Navigator.pushReplacementNamed(context, '/');
+                      // 6. Gestionar la respuesta del servidor
+                      if (context.mounted) {
+                        if (exito) {
+                          // Si ha ido bien, mostramos verde y volvemos al Login
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('¡Cuenta creada correctamente! Inicia sesión.'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                          Navigator.pop(context);
+                        } else {
+                          // Si Python rechaza (ej: email repetido), mostramos error
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: const Text('Error al crear la cuenta (¿Usuario/Email ya existe?)'),
+                              backgroundColor: Colors.red.shade800,
+                            ),
+                          );
+                        }
+                      }
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.red.shade800,
