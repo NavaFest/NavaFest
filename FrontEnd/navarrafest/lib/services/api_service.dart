@@ -1,5 +1,10 @@
 import 'package:http/http.dart' as http;
+
 import 'dart:convert';
+
+class Sesion {
+  static String? token;
+}
 
 class ApiService {
   static const String baseUrl = 'https://navafest.onrender.com';
@@ -32,7 +37,9 @@ class ApiService {
 
       if (response.statusCode == 200) {
         final List lista = jsonDecode(response.body);
-        print('📋 [CONSULTA DESDE BBDD] (${lista.length} municipios encontrados):');
+        print(
+          '📋 [CONSULTA DESDE BBDD] (${lista.length} municipios encontrados):',
+        );
         for (var m in lista) {
           print('  - ID: ${m['id']} | Nombre: ${m['nombre']}');
         }
@@ -45,25 +52,26 @@ class ApiService {
   }
 
   // INICIAR SESIÓN (POST)
-// INICIAR SESIÓN (POST)
   static Future<bool> login(String usuario, String contrasena) async {
     try {
       // 1. Añadimos el /auth a la ruta
-      final url = Uri.parse('$baseUrl/auth/login'); 
-      
+      final url = Uri.parse('$baseUrl/auth/login');
+
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
-          'identificador': usuario, // 2. Cambiamos 'nombre_usuario' por 'identificador'
-          'contrasena': contrasena
+          'identificador':
+              usuario, // 2. Cambiamos 'nombre_usuario' por 'identificador'
+          'contrasena': contrasena,
         }),
       );
 
       if (response.statusCode == 200) {
         print('✅ Login exitoso');
         // Opcional: Aquí verás el token que te devuelve Python en consola
-        print(response.body); 
+        print(response.body);
+        Sesion.token = jsonDecode(response.body)['access_token'];
         return true;
       } else {
         print('❌ Error de login: ${response.statusCode} - ${response.body}');
@@ -74,20 +82,48 @@ class ApiService {
       return false;
     }
   }
-// CREAR CUENTA (POST)
+
+  // CONFIRMAR ASISTENCIA (POST) Y CANCELAR ASISTENCIA (DELETE)
+  static Future<bool> confirmarAsistencia(int idFiesta) async {
+    try {
+      final r = await http.post(
+        Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia'),
+        headers: {'Authorization': 'Bearer ${Sesion.token}'},
+      );
+      return r.statusCode == 200;
+    } catch (e) {
+      print('❌ Error de conexión: $e');
+      return false;
+    }
+  }
+
+  static Future<bool> cancelarAsistencia(int idFiesta) async {
+    try {
+      final r = await http.delete(
+        Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia'),
+        headers: {'Authorization': 'Bearer ${Sesion.token}'},
+      );
+      return r.statusCode == 200;
+    } catch (e) {
+      print('❌ Error de conexión: $e');
+      return false;
+    }
+  }
+
+  // CREAR CUENTA (POST)
   static Future<bool> registrarUsuario(
-    String usuario, 
-    String email, 
-    String contrasena, 
-    String nombre, 
-    String apellido1, 
-    String apellido2, 
-    String sexo, 
-    String fechaNacimiento
+    String usuario,
+    String email,
+    String contrasena,
+    String nombre,
+    String apellido1,
+    String apellido2,
+    String sexo,
+    String fechaNacimiento,
   ) async {
     try {
-      final url = Uri.parse('$baseUrl/auth/registro'); 
-      
+      final url = Uri.parse('$baseUrl/auth/registro');
+
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
@@ -99,7 +135,7 @@ class ApiService {
           'apellido1': apellido1,
           'apellido2': apellido2,
           'sexo': sexo,
-          'fecha_nacimiento': fechaNacimiento
+          'fecha_nacimiento': fechaNacimiento,
         }),
       );
 
@@ -115,7 +151,4 @@ class ApiService {
       return false;
     }
   }
-
-
-
 }
