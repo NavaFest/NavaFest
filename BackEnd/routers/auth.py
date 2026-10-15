@@ -34,6 +34,12 @@ def registrar_usuario(datos: UsuarioCreate):
         nombre_usuario=datos.nombre_usuario,
         email=datos.email,
         contrasena_hash=hash_bytes.decode("utf-8"),
+        # datos personales (pueden venir vacios)
+        nombre=datos.nombre,
+        apellido1=datos.apellido1,
+        apellido2=datos.apellido2,
+        sexo=datos.sexo,
+        fecha_nacimiento=datos.fecha_nacimiento,
     )
     db.add(nuevo_usuario)  # marca el nuevo usuario para guardar
     db.commit()  #Guarda en base de datos

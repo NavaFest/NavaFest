@@ -6,6 +6,12 @@ class UsuarioCreate(BaseModel):  # lo que el cliente manda para el registro
     nombre_usuario: str
     email: str
     contrasena: str
+    # datos personales: opcionales (si no se mandan, se guardan vacios)
+    nombre: Optional[str] = None
+    apellido1: Optional[str] = None
+    apellido2: Optional[str] = None
+    sexo: Optional[str] = None  # "Masculino", "Femenino" o "No especificar"
+    fecha_nacimiento: Optional[date] = None  # formato AAAA-MM-DD
 
 
 class LoginRequest(BaseModel):  # lo que el cliente manda para loguearse
@@ -22,6 +28,11 @@ class UsuarioOut(BaseModel):  # lo que la API devuelve postLogin o postRegistro
     id_usuario: int
     nombre_usuario: str
     email: str
+    nombre: Optional[str] = None
+    apellido1: Optional[str] = None
+    apellido2: Optional[str] = None
+    sexo: Optional[str] = None
+    fecha_nacimiento: Optional[date] = None
 
     class Config:
         from_attributes = True
