@@ -10,7 +10,7 @@ void main() {
 }
 
 class NavaFestApp extends StatelessWidget {
-  const NavaFestApp({Key? key}) : super(key: key);
+  const NavaFestApp({super.key});
 
   @override
   Widget build(BuildContext context) {

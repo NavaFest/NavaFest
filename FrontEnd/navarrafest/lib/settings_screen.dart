@@ -4,8 +4,7 @@ class AjustesScreen extends StatefulWidget {
   // Lista de mapas con 'nombre' y 'fecha'
   final List<Map<String, String>> fiestasConfirmadas;
 
-  const AjustesScreen({Key? key, required this.fiestasConfirmadas})
-    : super(key: key);
+  const AjustesScreen({super.key, required this.fiestasConfirmadas});
 
   @override
   State<AjustesScreen> createState() => _AjustesScreenState();
