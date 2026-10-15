@@ -1,13 +1,14 @@
 import os
-import time 
+import time
 from fastapi import APIRouter, HTTPException, Depends
 import bcrypt
 from sqlalchemy import or_
 from jose import jwt
 from database import SessionLocal
 from models import Usuario
-from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut
-from seguridad import get_usuario_actual  # funcion que comprueba el token que proviene de seguridad.py
+from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUpdate
+from models import ahora  
+from seguridad import get_usuario_actual  
 
 router = APIRouter(prefix="/auth", tags=["auth"]) #--> Ruta auth
 
@@ -34,7 +35,7 @@ def registrar_usuario(datos: UsuarioCreate):
         nombre_usuario=datos.nombre_usuario,
         email=datos.email,
         contrasena_hash=hash_bytes.decode("utf-8"),
-        # datos personales (pueden venir vacios)
+
         nombre=datos.nombre,
         apellido1=datos.apellido1,
         apellido2=datos.apellido2,
@@ -49,7 +50,7 @@ def registrar_usuario(datos: UsuarioCreate):
     return nuevo_usuario
 
 
-@router.post("/login", response_model=TokenOut)  # POST /auth/login
+@router.post("/login", response_model=TokenOut)  # POST /auth/login 
 def login(datos: LoginRequest):
     db = SessionLocal()
 
@@ -68,7 +69,7 @@ def login(datos: LoginRequest):
         datos.contrasena.encode("utf-8"),
         usuario.contrasena_hash.encode("utf-8"),
     )
-    if not contrasena_correcta: #si noes Error 401
+    if not contrasena_correcta: #si no es
         raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
 
     #Token id del usuario caducidad 1 hora
@@ -81,3 +82,51 @@ def login(datos: LoginRequest):
 @router.get("/me", response_model=UsuarioOut)  # GET /auth/me  
 def mi_perfil(usuario: Usuario = Depends(get_usuario_actual)):
     return usuario  #una vez comprobado el token devuelve usuario
+
+
+@router.put("/me", response_model=UsuarioOut)  # PUT /auth/me  editar perfil
+def editar_perfil(datos: UsuarioUpdate, usuario: Usuario = Depends(get_usuario_actual)):
+    db = SessionLocal()
+
+    #usuario
+    yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
+
+    #cambiar email
+    if datos.email is not None and datos.email != yo.email: #si no es nulo y no es igual
+        email_ocupado = db.query(Usuario).filter(Usuario.email == datos.email).first()
+        if email_ocupado: #si ya existe
+            db.close()
+            raise HTTPException(status_code=400, detail="Email ya registrado")
+        yo.email = datos.email
+
+    #cambiar usuario
+    if datos.nombre_usuario is not None and datos.nombre_usuario != yo.nombre_usuario: #si no es nulo y no es igual
+        nombre_ocupado = db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first()
+        if nombre_ocupado: #si ya existe 
+            db.close()
+            raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
+        yo.nombre_usuario = datos.nombre_usuario
+
+    #nombre
+    if datos.nombre is not None:
+        yo.nombre = datos.nombre
+    #apellido1
+    if datos.apellido1 is not None:
+        yo.apellido1 = datos.apellido1
+    #apellido2
+    if datos.apellido2 is not None:
+        yo.apellido2 = datos.apellido2
+    #apellido3
+    if datos.sexo is not None:
+        yo.sexo = datos.sexo
+    #apellido4
+    if datos.fecha_nacimiento is not None:
+        yo.fecha_nacimiento = datos.fecha_nacimiento
+
+    yo.ultima_modificacion = ahora() 
+    db.commit()
+    db.refresh(yo)
+    db.close()
+
+    return yo
+

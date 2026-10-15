@@ -6,7 +6,7 @@ from database import Base
 AHORA_UTC = text("timezone('utc'::text, now())")
 
 
-def ahora():  # fecha y hora actual en UTC, la usa Usuario al crearse
+def ahora():  # fecha y hora actual  la usa Usuario al crearse
     return datetime.now(timezone.utc)
 
 

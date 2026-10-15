@@ -16,6 +16,26 @@ def listar_fiestas():
     db.close()
     return fiestas
 
+
+# OJO: esta ruta tiene que ir ANTES de "/{id_fiesta}", si no FastAPI pensaria que "mis-asistencias" es un id
+@router.get("/mis-asistencias", response_model=List[FiestaOut])  # GET /fiestas/mis-asistencias  fiestas a las que voy (necesita token)
+def mis_fiestas(usuario: Usuario = Depends(get_usuario_actual)):
+    db = SessionLocal()
+
+    # fiestas que tienen una fila en asistencias con el id de este usuario
+    fiestas = (
+        db.query(Fiesta)
+        .join(Asistencia, Asistencia.id_fiesta == Fiesta.id_fiesta)  # une fiestas con asistencias
+        .filter(Asistencia.id_usuario == usuario.id_usuario)  # solo las mias
+        .options(joinedload(Fiesta.municipio))  # con los datos de su municipio
+        .order_by(Fiesta.fecha_inicio)  # ordenadas por fecha
+        .all()  # ejecuta la consulta y devuelve la lista
+    )
+    db.close()
+
+    return fiestas  # si no voy a ninguna, devuelve una lista vacia []
+
+
 @router.get("/{id_fiesta}", response_model=FiestaOut)  # GET /fiestas/ Detalle de una fiesta
 def ver_fiesta(id_fiesta: int):
     db = SessionLocal()
@@ -51,14 +71,14 @@ def apuntarse(id_fiesta: int, usuario: Usuario = Depends(get_usuario_actual)): #
 def desapuntarse(id_fiesta: int, usuario: Usuario = Depends(get_usuario_actual)):
     db = SessionLocal()
 
-    # Buscar la asistencia de este usuario a esta fiesta y borrarla (si no existe, no pasa nada)
+    # buscar la asistencia de este usuario a esta fiesta y borrarla 
     asistencia = db.query(Asistencia).filter(
         Asistencia.id_usuario == usuario.id_usuario,
         Asistencia.id_fiesta == id_fiesta,
     ).first()
-    if asistencia is not None:
-        db.delete(asistencia)
-        db.commit()
+    db.delete(asistencia)
+    db.commit()
     db.close()
 
     return {"id_fiesta": id_fiesta, "asistire": False}
+
