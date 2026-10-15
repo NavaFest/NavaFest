@@ -12,34 +12,44 @@ router = APIRouter(prefix="/fiestas", tags=["fiestas"])  # rutas -> /fiestas
 @router.get("/", response_model=List[FiestaOut])  # GET /fiestas/  Listado de fiestas
 def listar_fiestas():
     db = SessionLocal()
-    fiestas = db.query(Fiesta).options(joinedload(Fiesta.municipio)).order_by(Fiesta.fecha_inicio).all()  # ordenadas por fecha de inicio
+    fiestas = (
+        db.query(Fiesta)
+        .options(joinedload(Fiesta.municipio), joinedload(Fiesta.asistencias))  # trae municipio y asistencias (para el contador)
+        .order_by(Fiesta.fecha_inicio)  # ordenadas por fecha de inicio
+        .all()
+    )
     db.close()
     return fiestas
 
 
-# OJO: esta ruta tiene que ir ANTES de "/{id_fiesta}", si no FastAPI pensaria que "mis-asistencias" es un id
-@router.get("/mis-asistencias", response_model=List[FiestaOut])  # GET /fiestas/mis-asistencias  fiestas a las que voy (necesita token)
+
+@router.get("/mis-asistencias", response_model=List[FiestaOut])  # GET /fiestas/mis-asistencias  fiestas q asiste usuario listado
 def mis_fiestas(usuario: Usuario = Depends(get_usuario_actual)):
     db = SessionLocal()
 
-    # fiestas que tienen una fila en asistencias con el id de este usuario
+    # fiestas que tienen una fila en asistencias con el id delusuario especiifico
     fiestas = (
         db.query(Fiesta)
-        .join(Asistencia, Asistencia.id_fiesta == Fiesta.id_fiesta)  # une fiestas con asistencias
-        .filter(Asistencia.id_usuario == usuario.id_usuario)  # solo las mias
-        .options(joinedload(Fiesta.municipio))  # con los datos de su municipio
-        .order_by(Fiesta.fecha_inicio)  # ordenadas por fecha
-        .all()  # ejecuta la consulta y devuelve la lista
+        .join(Asistencia, Asistencia.id_fiesta == Fiesta.id_fiesta)  
+        .filter(Asistencia.id_usuario == usuario.id_usuario)  
+        .options(joinedload(Fiesta.municipio), joinedload(Fiesta.asistencias))  # municipio y asistencias (contador)
+        .order_by(Fiesta.fecha_inicio)
+        .all()  
     )
     db.close()
 
-    return fiestas  # si no voy a ninguna, devuelve una lista vacia []
+    return fiestas  
 
 
 @router.get("/{id_fiesta}", response_model=FiestaOut)  # GET /fiestas/ Detalle de una fiesta
 def ver_fiesta(id_fiesta: int):
     db = SessionLocal()
-    fiesta = db.query(Fiesta).options(joinedload(Fiesta.municipio)).filter(Fiesta.id_fiesta == id_fiesta).first()
+    fiesta = (
+        db.query(Fiesta)
+        .options(joinedload(Fiesta.municipio), joinedload(Fiesta.asistencias))  # municipio y asistencias (contador)
+        .filter(Fiesta.id_fiesta == id_fiesta)
+        .first()
+    )
     db.close()
 
     if fiesta is None:
@@ -76,8 +86,11 @@ def desapuntarse(id_fiesta: int, usuario: Usuario = Depends(get_usuario_actual))
         Asistencia.id_usuario == usuario.id_usuario,
         Asistencia.id_fiesta == id_fiesta,
     ).first()
-    db.delete(asistencia)
-    db.commit()
+    
+    if asistencia is not None: #si no existe
+        db.delete(asistencia)
+        db.commit()
+
     db.close()
 
     return {"id_fiesta": id_fiesta, "asistire": False}

@@ -13,8 +13,8 @@ class UsuarioCreate(BaseModel):  # lo que el cliente manda para el registro
     fecha_nacimiento:date 
 
 
-class UsuarioUpdate(BaseModel):  # lo que el cliente manda para editar su perfil
-    # todo opcional: solo se cambia lo que se mande, lo demas se queda igual
+class UsuarioUpdate(BaseModel):  # lo que el cliente manda para editar el perfil
+    #opcional no ahce falta actualizar todos los campos
     nombre_usuario: Optional[str] = None
     email: Optional[str] = None
     nombre: Optional[str] = None
@@ -64,6 +64,7 @@ class FiestaOut(BaseModel):  # Fiesta sus datos y  municipio
     fecha_inicio: date
     fecha_fin: date
     municipio: MunicipioOut
+    num_asistentes: int  # cuantos usuarios van (sale de models.Fiesta.num_asistentes)
 
     class Config:
         from_attributes = True

@@ -55,6 +55,10 @@ class Fiesta(Base):
     municipio = relationship("Municipio", back_populates="fiestas")
     asistencias = relationship("Asistencia", back_populates="fiesta")  # usuarios que van a esta fiesta
 
+    @property
+    def num_asistentes(self):  # cuantos usuarios van a esta fiesta (cuenta su lista de asistencias)
+        return len(self.asistencias)
+
 
 class Asistencia(Base): #Relacion entre Usuarios y sus fiestas a las que asisten
     __tablename__ = "asistencias"
