@@ -43,4 +43,35 @@ class ApiService {
       print('❌ Error de conexión: $e');
     }
   }
+
+  // INICIAR SESIÓN (POST)
+// INICIAR SESIÓN (POST)
+  static Future<bool> login(String usuario, String contrasena) async {
+    try {
+      // 1. Añadimos el /auth a la ruta
+      final url = Uri.parse('$baseUrl/auth/login'); 
+      
+      final response = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'identificador': usuario, // 2. Cambiamos 'nombre_usuario' por 'identificador'
+          'contrasena': contrasena
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        print('✅ Login exitoso');
+        // Opcional: Aquí verás el token que te devuelve Python en consola
+        print(response.body); 
+        return true;
+      } else {
+        print('❌ Error de login: ${response.statusCode} - ${response.body}');
+        return false;
+      }
+    } catch (e) {
+      print('❌ Error de conexión: $e');
+      return false;
+    }
+  }
 }

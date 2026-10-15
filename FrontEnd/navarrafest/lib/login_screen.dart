@@ -83,8 +83,34 @@ class _LoginScreenState extends State<LoginScreen> {
 
                       // Botón Entrar
                       ElevatedButton(
-                        onPressed: () {
-                          Navigator.pushReplacementNamed(context, '/festividades');
+                        onPressed: () async {
+                          // 1. Capturamos el texto escrito
+                          final usuario = _usernameController.text.trim();
+                          final contrasena = _passwordController.text.trim();
+
+                          // 2. Validamos que no estén vacíos
+                          if (usuario.isEmpty || contrasena.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Rellena todos los campos')),
+                            );
+                            return;
+                          }
+
+                          // 3. Enviamos los datos a Python
+                          final exito = await ApiService.login(usuario, contrasena);
+
+                          // 4. Si es correcto, cambiamos de pantalla
+                          if (exito) {
+                            if (context.mounted) {
+                              Navigator.pushReplacementNamed(context, '/festividades');
+                            }
+                          } else {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Usuario o contraseña incorrectos')),
+                              );
+                            }
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red.shade800,
