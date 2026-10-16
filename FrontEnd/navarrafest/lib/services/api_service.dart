@@ -90,7 +90,10 @@ class ApiService {
         Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia'),
         headers: {'Authorization': 'Bearer ${Sesion.token}'},
       );
-      return r.statusCode == 200;
+      // Muestra en la consola de Flutter el código y la respuesta del servidor
+      print('STATUS ASISTENCIA: ${r.statusCode}');
+      print('BODY ASISTENCIA: ${r.body}');
+      return r.statusCode == 200 || r.statusCode == 201;
     } catch (e) {
       print('❌ Error de conexión: $e');
       return false;
@@ -103,7 +106,7 @@ class ApiService {
         Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia'),
         headers: {'Authorization': 'Bearer ${Sesion.token}'},
       );
-      return r.statusCode == 200;
+      return r.statusCode == 200 || r.statusCode == 204;
     } catch (e) {
       print('❌ Error de conexión: $e');
       return false;

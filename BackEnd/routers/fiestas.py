@@ -58,40 +58,60 @@ def ver_fiesta(id_fiesta: int):
     return fiesta
 
 
-@router.post("/{id_fiesta}/asistencia")  # POST /fiestas/3/asistencia -> Fiesta 3 apuntado
-def apuntarse(id_fiesta: int, usuario: Usuario = Depends(get_usuario_actual)): #pide fiesta y usuario
-    db = SessionLocal()
+@router.post("/{id_fiesta}/asistencia")
+def apuntarse(
+    id_fiesta: int, 
+    usuario: Usuario = Depends(get_usuario_actual),
+    db: Session = Depends(get_db)  # Usamos la sesión inyectada por FastAPI
+):
+    # 1. Buscar la fiesta
+    fiesta = db.query(Fiesta).filter(Fiesta.id_fiesta == id_fiesta).first()
+    if not fiesta:
+        raise HTTPException(status_code=404, detail="Fiesta no encontrada")
 
-    #comprobar si el usuario ya esta apuntado
+    # 2. Comprobar si ya está apuntado
     ya_apuntado = db.query(Asistencia).filter(
         Asistencia.id_usuario == usuario.id_usuario,
         Asistencia.id_fiesta == id_fiesta,
     ).first()
 
-    #si no se apunta
+    # 3. Registrar la asistencia e incrementar el contador
     if ya_apuntado is None:
-        db.add(Asistencia(id_usuario=usuario.id_usuario, id_fiesta=id_fiesta))
+        nueva_asistencia = Asistencia(id_usuario=usuario.id_usuario, id_fiesta=id_fiesta)
+        db.add(nueva_asistencia)
+        
+        # Incrementar el contador en la tabla de la fiesta
+        if hasattr(fiesta, 'num_asistentes') and fiesta.num_asistentes is not None:
+            fiesta.num_asistentes += 1
+
         db.commit()
-    db.close()
 
     return {"id_fiesta": id_fiesta, "asistire": True}
 
 
-@router.delete("/{id_fiesta}/asistencia")  # DELETE /fiestas/3/asistencia  desaputnarte de la fiesta 3
-def desapuntarse(id_fiesta: int, usuario: Usuario = Depends(get_usuario_actual)):
-    db = SessionLocal()
 
-    # buscar la asistencia de este usuario a esta fiesta y borrarla 
+@router.delete("/{id_fiesta}/asistencia")
+def desapuntarse(
+    id_fiesta: int, 
+    usuario: Usuario = Depends(get_usuario_actual),
+    db: Session = Depends(get_db)
+):
+    # 1. Buscar la fiesta y la asistencia
+    fiesta = db.query(Fiesta).filter(Fiesta.id_fiesta == id_fiesta).first()
     asistencia = db.query(Asistencia).filter(
         Asistencia.id_usuario == usuario.id_usuario,
         Asistencia.id_fiesta == id_fiesta,
     ).first()
-    
-    if asistencia is not None: #si no existe
-        db.delete(asistencia)
-        db.commit()
 
-    db.close()
+    # 2. Borrar la asistencia y decrementar el contador
+    if asistencia is not None:
+        db.delete(asistencia)
+        
+        # Decrementar el contador en la tabla de la fiesta
+        if fiesta and hasattr(fiesta, 'num_asistentes') and fiesta.num_asistentes > 0:
+            fiesta.num_asistentes -= 1
+
+        db.commit()
 
     return {"id_fiesta": id_fiesta, "asistire": False}
 

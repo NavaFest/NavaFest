@@ -39,10 +39,6 @@ class FiestaItem {
   factory FiestaItem.fromJson(Map<String, dynamic> json) {
     final municipio = json['municipio'] ?? {};
 
-    // Formatear rango de fechas legible: e.g. "16/06 - 20/06/2027"
-    String inicioFormateado = _formatearFecha(json['fecha_inicio'] ?? '');
-    String finFormateado = _formatearFecha(json['fecha_fin'] ?? '');
-
     return FiestaItem(
       idFiesta: json['id_fiesta'] ?? 0,
       nombreFiesta: json['nombre_fiesta'] ?? 'Fiesta',
@@ -93,7 +89,6 @@ class ListaFiestasScreen extends StatefulWidget {
 
 class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
   DateTime _fechaSeleccionada = DateTime.now();
-  String _filtroActivo = 'hoy';
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
@@ -188,41 +183,9 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     if (seleccionada != null) {
       setState(() {
         _fechaSeleccionada = seleccionada;
-        _filtroActivo = 'custom';
       });
       _cargarFiestasPorFecha(seleccionada);
     }
-  }
-
-  void _setFechaHoy() {
-    final hoy = DateTime.now();
-    setState(() {
-      _fechaSeleccionada = hoy;
-      _filtroActivo = 'hoy';
-    });
-    _cargarFiestasPorFecha(hoy);
-  }
-
-  void _setFechaManana() {
-    final manana = DateTime.now().add(const Duration(days: 1));
-    setState(() {
-      _fechaSeleccionada = manana;
-      _filtroActivo = 'manana';
-    });
-    _cargarFiestasPorFecha(manana);
-  }
-
-  void _setFechaEsteFinde() {
-    DateTime now = DateTime.now();
-    int diasHastaSabado = DateTime.saturday - now.weekday;
-    final finde = now.add(
-      Duration(days: diasHastaSabado < 0 ? 0 : diasHastaSabado),
-    );
-    setState(() {
-      _fechaSeleccionada = finde;
-      _filtroActivo = 'finde';
-    });
-    _cargarFiestasPorFecha(finde);
   }
 
   @override
@@ -314,14 +277,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    _buildChip('Hoy', 'hoy', _setFechaHoy),
-                    _buildChip('Mañana', 'manana', _setFechaManana),
-                    _buildChip('Este Finde', 'finde', _setFechaEsteFinde),
-                  ],
-                ),
               ],
             ),
           ),
@@ -582,45 +537,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildChip(String label, String claveFiltro, VoidCallback onTap) {
-    bool estaActivo = _filtroActivo == claveFiltro;
-
-    return InkWell(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: estaActivo ? const Color(0xFFE51400) : const Color(0xFFF8CECC),
-          border: Border.all(
-            color: estaActivo
-                ? const Color(0xFFB20000)
-                : const Color(0xFFB85450),
-            width: estaActivo ? 2 : 1,
-          ),
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: estaActivo
-              ? [
-                  BoxShadow(
-                    color: Colors.red.withValues(alpha: 0.3),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : [],
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            color: estaActivo ? Colors.white : const Color(0xFFB85450),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
       ),
     );
   }
