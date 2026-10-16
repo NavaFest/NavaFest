@@ -112,8 +112,15 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     String fechaFormatted = DateFormat('yyyy-MM-dd').format(fecha);
 
     try {
+      // Preparamos las cabeceras incluyendo el token de sesión
+      final Map<String, String> headers = {'Content-Type': 'application/json'};
+      if (Sesion.token != null && Sesion.token!.isNotEmpty) {
+        headers['Authorization'] = 'Bearer ${Sesion.token}';
+      }
+
       final response = await http.get(
         Uri.parse('$baseUrl/?fecha=$fechaFormatted'),
+        headers: headers, // <-- Añadimos las cabeceras con el token
       );
 
       if (response.statusCode == 200) {
