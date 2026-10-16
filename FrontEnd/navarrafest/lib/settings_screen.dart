@@ -1,16 +1,34 @@
 import 'package:flutter/material.dart';
 
+import 'services/api_service.dart';
+
 class AjustesScreen extends StatefulWidget {
   // Lista de mapas con 'nombre' y 'fecha'
-  final List<Map<String, String>> fiestasConfirmadas;
-
-  const AjustesScreen({super.key, required this.fiestasConfirmadas});
+  final List<Map<String, String>>? fiestasConfirmadas;
+  const AjustesScreen({super.key, this.fiestasConfirmadas});
 
   @override
   State<AjustesScreen> createState() => _AjustesScreenState();
 }
 
 class _AjustesScreenState extends State<AjustesScreen> {
+  List<Map<String, String>> _misFiestas = [];
+  bool _cargando = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarMisAsistencias();
+  }
+
+  Future<void> _cargarMisAsistencias() async {
+    final asistencias = await ApiService.obtenerMisAsistencias();
+    setState(() {
+      _misFiestas = asistencias;
+      _cargando = false;
+    });
+  }
+
   // Datos del perfil (Editables)
   final TextEditingController _nombreController = TextEditingController(
     text: 'Nombre',
@@ -195,7 +213,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _buildStatBox(
-                          count: widget.fiestasConfirmadas.length.toString(),
+                          count: _cargando
+                              ? '...'
+                              : _misFiestas.length.toString(),
                           label: 'Fiestas anotadas',
                         ),
                       ],
@@ -209,7 +229,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    widget.fiestasConfirmadas.isEmpty
+                    _cargando
+                        ? const Center(child: CircularProgressIndicator())
+                        : _misFiestas.isEmpty
                         ? Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12.0),
                             child: Text(
@@ -221,7 +243,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                             ),
                           )
                         : Column(
-                            children: widget.fiestasConfirmadas
+                            children: _misFiestas
                                 .map(
                                   (fiesta) => ListTile(
                                     leading: const Icon(

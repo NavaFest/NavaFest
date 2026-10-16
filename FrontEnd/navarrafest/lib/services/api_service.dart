@@ -83,7 +83,33 @@ class ApiService {
     }
   }
 
-  // CONFIRMAR ASISTENCIA (POST) Y CANCELAR ASISTENCIA (DELETE)
+  // OBTENER FIESTAS POR FECHA (GET CON TOKEN)
+  static Future<List<dynamic>> obtenerFiestasPorFecha(String fecha) async {
+    try {
+      final url = Uri.parse('$baseUrl/fiestas/?fecha=$fecha');
+
+      final Map<String, String> headers = {'Content-Type': 'application/json'};
+
+      // Si el usuario ha iniciado sesión, adjuntamos el token Bearer
+      if (Sesion.token != null && Sesion.token!.isNotEmpty) {
+        headers['Authorization'] = 'Bearer ${Sesion.token}';
+      }
+
+      final response = await http.get(url, headers: headers);
+
+      if (response.statusCode == 200) {
+        return jsonDecode(response.body);
+      } else {
+        print('❌ Error al obtener fiestas: ${response.statusCode}');
+        return [];
+      }
+    } catch (e) {
+      print('❌ Error de conexión al obtener fiestas: $e');
+      return [];
+    }
+  }
+
+  // CONFIRMAR ASISTENCIA (POST)
   static Future<bool> confirmarAsistencia(int idFiesta) async {
     try {
       final r = await http.post(
@@ -100,6 +126,7 @@ class ApiService {
     }
   }
 
+  //CANCELAR ASISTENCIA (DELETE)
   static Future<bool> cancelarAsistencia(int idFiesta) async {
     try {
       final r = await http.delete(
@@ -152,6 +179,38 @@ class ApiService {
     } catch (e) {
       print('❌ Error de conexión: $e');
       return false;
+    }
+  }
+
+  // OBTENER MIS ASISTENCIAS (GET /fiestas/mis-asistencias)
+  static Future<List<Map<String, String>>> obtenerMisAsistencias() async {
+    try {
+      final url = Uri.parse('$baseUrl/fiestas/mis-asistencias');
+      final response = await http.get(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          if (Sesion.token != null && Sesion.token!.isNotEmpty)
+            'Authorization': 'Bearer ${Sesion.token}',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final List datos = jsonDecode(response.body);
+        return datos.map<Map<String, String>>((item) {
+          return {
+            'nombre': item['nombre_fiesta']?.toString() ?? 'Fiesta sin nombre',
+            'fecha':
+                '${item['fecha_inicio'] ?? ''} - ${item['fecha_fin'] ?? ''}',
+          };
+        }).toList();
+      } else {
+        print('❌ Error obteniendo mis asistencias: ${response.statusCode}');
+        return [];
+      }
+    } catch (e) {
+      print('❌ Error de conexión en mis asistencias: $e');
+      return [];
     }
   }
 }

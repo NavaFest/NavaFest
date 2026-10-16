@@ -41,19 +41,30 @@ def mis_fiestas(usuario: Usuario = Depends(get_usuario_actual)):
     return fiestas  
 
 
-@router.get("/{id_fiesta}", response_model=FiestaOut)  # GET /fiestas/ Detalle de una fiesta
-def ver_fiesta(id_fiesta: int):
-    db = SessionLocal()
+@router.get("/{id_fiesta}", response_model=FiestaOut)
+def ver_fiesta(
+    id_fiesta: int,
+    db: Session = Depends(get_db),
+    usuario: Optional[Usuario] = Depends(get_usuario_opcional)  # Para saber si este usuario asiste
+):
     fiesta = (
         db.query(Fiesta)
-        .options(joinedload(Fiesta.municipio), joinedload(Fiesta.asistencias))  # municipio y asistencias (contador)
+        .options(joinedload(Fiesta.municipio), joinedload(Fiesta.asistencias))
         .filter(Fiesta.id_fiesta == id_fiesta)
         .first()
     )
-    db.close()
 
     if fiesta is None:
         raise HTTPException(status_code=404, detail="Fiesta no encontrada")
+
+    # 1. Calcular el número real de asistentes contando las filas de la relación
+    fiesta.num_asistentes = len(fiesta.asistencias) if fiesta.asistencias else 0
+
+    # 2. Comprobar si el usuario actual está apuntado
+    if usuario:
+        fiesta.asistire = any(a.id_usuario == usuario.id_usuario for a in fiesta.asistencias)
+    else:
+        fiesta.asistire = False
 
     return fiesta
 
