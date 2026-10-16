@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:navarrafest/services/api_service.dart';
 
 import 'dart:convert';
 
@@ -503,13 +504,40 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                                         fontSize: 13,
                                       ),
                                     ),
-                                    onPressed: () {
+                                    onPressed: () async {
+                                      final nuevoEstado = !fiesta.asistire;
+
                                       setState(() {
-                                        fiesta.asistire = !fiesta.asistire;
-                                        fiesta.numAsistentes += fiesta.asistire
+                                        fiesta.asistire = nuevoEstado;
+                                        fiesta.numAsistentes += nuevoEstado
                                             ? 1
                                             : -1;
                                       });
+
+                                      final ok = nuevoEstado
+                                          ? await ApiService.confirmarAsistencia(
+                                              fiesta.idFiesta,
+                                            )
+                                          : await ApiService.cancelarAsistencia(
+                                              fiesta.idFiesta,
+                                            );
+
+                                      if (!ok && mounted) {
+                                        setState(() {
+                                          fiesta.asistire = !nuevoEstado;
+                                          fiesta.numAsistentes += nuevoEstado
+                                              ? -1
+                                              : 1;
+                                        });
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'No se pudo actualizar la asistencia',
+                                                ),
+                                              ),
+                                            );
+                                      }
                                     },
                                   ),
                                 ],
