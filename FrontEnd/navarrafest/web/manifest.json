@@ -1,6 +1,6 @@
 {
-    "name": "navarrafest",
-    "short_name": "navarrafest",
+    "name": "NavaFest",
+    "short_name": "NavaFest",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
