@@ -68,3 +68,7 @@ class FiestaOut(BaseModel):  # Fiesta sus datos y  municipio
 
     class Config:
         from_attributes = True
+
+class FiestaListaOut(FiestaOut):  # fiesta + contador + si voy yo
+    num_asistentes: int = 0
+    asistire: bool = False

@@ -124,7 +124,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
       );
 
       if (response.statusCode == 200) {
-        final List<dynamic> data = json.decode(response.body);
+        final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
 
         // Parseamos todos los items recibidos de la API
         final listaTodas = data

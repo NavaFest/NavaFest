@@ -36,7 +36,7 @@ class ApiService {
       final response = await http.get(url);
 
       if (response.statusCode == 200) {
-        final List lista = jsonDecode(response.body);
+        final List lista = jsonDecode(utf8.decode(response.bodyBytes));
         print(
           '📋 [CONSULTA DESDE BBDD] (${lista.length} municipios encontrados):',
         );
@@ -196,7 +196,7 @@ class ApiService {
       );
 
       if (response.statusCode == 200) {
-        final List datos = jsonDecode(response.body);
+        final List datos = jsonDecode(utf8.decode(response.bodyBytes));
         return datos.map<Map<String, String>>((item) {
           return {
             'nombre': item['nombre_fiesta']?.toString() ?? 'Fiesta sin nombre',
