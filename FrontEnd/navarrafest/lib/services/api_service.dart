@@ -1,4 +1,5 @@
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart';
 
 import 'dart:convert';
 
@@ -110,10 +111,11 @@ class ApiService {
   }
 
   // CONFIRMAR ASISTENCIA (POST)
-  static Future<bool> confirmarAsistencia(int idFiesta) async {
+  static Future<bool> confirmarAsistencia(int idFiesta, DateTime fecha) async {
     try {
+      final dia = DateFormat('yyyy-MM-dd').format(fecha);
       final r = await http.post(
-        Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia'),
+        Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia?fecha=$dia'),
         headers: {'Authorization': 'Bearer ${Sesion.token}'},
       );
       // Muestra en la consola de Flutter el código y la respuesta del servidor
@@ -127,10 +129,11 @@ class ApiService {
   }
 
   //CANCELAR ASISTENCIA (DELETE)
-  static Future<bool> cancelarAsistencia(int idFiesta) async {
+  static Future<bool> cancelarAsistencia(int idFiesta, DateTime fecha) async {
     try {
+      final dia = DateFormat('yyyy-MM-dd').format(fecha);
       final r = await http.delete(
-        Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia'),
+        Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia?fecha=$dia'),
         headers: {'Authorization': 'Bearer ${Sesion.token}'},
       );
       return r.statusCode == 200 || r.statusCode == 204;
@@ -198,10 +201,13 @@ class ApiService {
       if (response.statusCode == 200) {
         final List datos = jsonDecode(utf8.decode(response.bodyBytes));
         return datos.map<Map<String, String>>((item) {
+          final municipio = item['municipio']?['nombre_municipio'] ?? '';
+          // fecha_asistencia llega como yyyy-MM-dd -> la pasamos a dd/MM/yyyy
+          final p = (item['fecha_asistencia'] ?? '').toString().split('-');
+          final fecha = p.length == 3 ? '${p[2]}/${p[1]}/${p[0]}' : '';
           return {
-            'nombre': item['nombre_fiesta']?.toString() ?? 'Fiesta sin nombre',
-            'fecha':
-                '${item['fecha_inicio'] ?? ''} - ${item['fecha_fin'] ?? ''}',
+            'nombre': '${item['nombre_fiesta'] ?? 'Fiesta'} ($municipio)',
+            'fecha': fecha,
           };
         }).toList();
       } else {

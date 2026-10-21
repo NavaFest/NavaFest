@@ -468,6 +468,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                                     ),
                                     onPressed: () async {
                                       final nuevoEstado = !fiesta.asistire;
+                                      final dia = _fechaSeleccionada;
 
                                       setState(() {
                                         fiesta.asistire = nuevoEstado;
@@ -479,9 +480,11 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                                       final ok = nuevoEstado
                                           ? await ApiService.confirmarAsistencia(
                                               fiesta.idFiesta,
+                                              dia,
                                             )
                                           : await ApiService.cancelarAsistencia(
                                               fiesta.idFiesta,
+                                              dia,
                                             );
 
                                       if (!ok && mounted) {

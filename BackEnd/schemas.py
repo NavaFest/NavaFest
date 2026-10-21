@@ -72,3 +72,9 @@ class FiestaOut(BaseModel):  # Fiesta sus datos y  municipio
 class FiestaListaOut(FiestaOut):  # fiesta + contador + si voy yo
     num_asistentes: int = 0
     asistire: bool = False
+
+class AsistenciaOut(BaseModel):  # un dia concreto al que voy (para el perfil)
+    id_fiesta: int
+    nombre_fiesta: str
+    fecha_asistencia: date
+    municipio: MunicipioOut
