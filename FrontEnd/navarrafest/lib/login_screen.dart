@@ -167,34 +167,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               const SizedBox(height: 30), 
-
-              // 🟢 BOTÓN INSERCIÓN (NUEVO)
-              ElevatedButton.icon(
-                onPressed: () async {
-                  await ApiService.insertarMunicipioPrueba("Pamplona / Iruña");
-                },
-                icon: const Icon(Icons.add_location_alt),
-                label: const Text('1. Probar Inserción (Pamplona)'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green.shade700, 
-                  foregroundColor: Colors.white
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              // 🟣 BOTÓN CONSULTA (NUEVO)
-              ElevatedButton.icon(
-                onPressed: () async {
-                  await ApiService.consultarMunicipiosPrueba();
-                },
-                icon: const Icon(Icons.list_alt),
-                label: const Text('2. Probar Consulta (Listar)'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.indigo.shade700, 
-                  foregroundColor: Colors.white
-                ),
-              ),
               
             ],
           ),
