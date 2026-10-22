@@ -219,4 +219,36 @@ class ApiService {
       return [];
     }
   }
+
+  // CAMBIAR CONTRASEÑA (PUT /auth/me/contrasena, CON TOKEN)
+  // Devuelve null si ha ido bien, o un texto con el error si algo falla
+  static Future<String?> cambiarContrasena(String actual, String nueva) async {
+    try {
+      final url = Uri.parse('$baseUrl/auth/me/contrasena');
+      final response = await http.put(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${Sesion.token}', // el token guardado en el login
+        },
+        body: jsonEncode({
+          'contrasena_actual': actual,
+          'contrasena_nueva': nueva,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        return null; // todo bien
+      } else if (response.statusCode == 400) {
+        return 'La contraseña actual no es correcta';
+      } else if (response.statusCode == 401) {
+        return 'Tu sesión ha caducado, vuelve a iniciar sesión';
+      } else {
+        return 'Error al cambiar la contraseña (${response.statusCode})';
+      }
+    } catch (e) {
+      print('❌ Error de conexión al cambiar contraseña: $e');
+      return 'Error de conexión';
+    }
+  }
 }
