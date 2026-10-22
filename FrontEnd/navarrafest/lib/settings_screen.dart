@@ -105,12 +105,44 @@ class _AjustesScreenState extends State<AjustesScreen> {
               child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade800, foregroundColor: Colors.white),
-              onPressed: () {
-                _passwordActualController.clear();
-                _passwordNuevaController.clear();
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cambio de contraseña (fase visual).'), backgroundColor: Colors.green));
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade800,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () async {
+                final actual = _passwordActualController.text.trim();
+                final nueva = _passwordNuevaController.text.trim();
+
+                // 1. Comprobar que ha escrito las dos
+                if (actual.isEmpty || nueva.isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Rellena las dos contraseñas')),
+                  );
+                  return;
+                }
+
+                // 2. Mandarlas al backend
+                final error = await ApiService.cambiarContrasena(actual, nueva);
+                if (!context.mounted) return; // por si se ha cerrado la pantalla mientras esperaba
+
+                if (error == null) {
+                  // 3a. Ha ido bien: limpiar, cerrar el dialogo y avisar
+                  _passwordActualController.clear();
+                  _passwordNuevaController.clear();
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Contraseña modificada con éxito.'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } else {
+                  // 3b. Ha fallado: el dialogo sigue abierto y se enseña el error
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(error), backgroundColor: Colors.red),
+                  );
+                }
+
               },
               child: const Text('Guardar'),
             ),
