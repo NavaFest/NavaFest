@@ -132,22 +132,21 @@ def editar_perfil(datos: UsuarioUpdate, usuario: Usuario = Depends(get_usuario_a
 
 
 
-@router.put("/me/contrasena")  # PUT /auth/me/contrasena  cambiar mi contraseña (necesita token)
+@router.put("/me/contrasena")  # PUT /auth/me/contrasena  cambiar la contraseña
 def cambiar_contrasena(datos: CambioContrasena, usuario: Usuario = Depends(get_usuario_actual)):
     db = SessionLocal()
     yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
 
-    # 1. Comprobar que la contraseña actual es la buena (igual que en el login)
+    #comprueba contraseña actual
     actual_correcta = bcrypt.checkpw(
         datos.contrasena_actual.encode("utf-8"),
         yo.contrasena_hash.encode("utf-8"),
     )
-    if not actual_correcta:
+    if not actual_correcta: #si no es correcta
         db.close()
-        # 400 y no 401: el token es valido, lo que esta mal es el dato que ha escrito
         raise HTTPException(status_code=400, detail="La contraseña actual no es correcta")
-
-    # 2. Encriptar la nueva y guardarla (igual que en el registro)
+    
+    #encripta nueva contraseña y se guarda 
     hash_bytes = bcrypt.hashpw(datos.contrasena_nueva.encode("utf-8"), bcrypt.gensalt())
     yo.contrasena_hash = hash_bytes.decode("utf-8")
     db.commit()
