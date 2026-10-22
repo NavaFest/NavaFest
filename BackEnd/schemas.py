@@ -24,6 +24,11 @@ class UsuarioUpdate(BaseModel):  # lo que el cliente manda para editar el perfil
     fecha_nacimiento: Optional[date] = None
 
 
+class CambioContrasena(BaseModel):  # lo que el cliente manda para cambiar la contraseña
+    contrasena_actual: str
+    contrasena_nueva: str
+
+
 class LoginRequest(BaseModel):  # lo que el cliente manda para loguearse
     identificador: str  # puede ser el email o el nombre de usuario
     contrasena: str
