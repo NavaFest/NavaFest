@@ -9,76 +9,10 @@ import 'package:http/http.dart' as http;
 
 import 'settings_screen.dart';
 
-//import 'mapa_fiestas_screen.dart';
+import 'fiestas_mapa_screen.dart';
 
-// Modelo de datos para las Fiestas
-class FiestaItem {
-  final int idFiesta;
-  final String nombreFiesta;
-  final String nombreMunicipio;
-  final String fechaInicio;
-  final String fechaFin;
-  final double latitud;
-  final double longitud;
-  int numAsistentes;
-  bool asistire;
-
-  FiestaItem({
-    required this.idFiesta,
-    required this.nombreFiesta,
-    required this.nombreMunicipio,
-    required this.fechaInicio,
-    required this.fechaFin,
-    required this.latitud,
-    required this.longitud,
-    this.numAsistentes = 0,
-    this.asistire = false,
-  });
-
-  // Mapea el JSON devuelto por tu Back-End
-  factory FiestaItem.fromJson(Map<String, dynamic> json) {
-    final municipio = json['municipio'] ?? {};
-
-    return FiestaItem(
-      idFiesta: json['id_fiesta'] ?? 0,
-      nombreFiesta: json['nombre_fiesta'] ?? 'Fiesta',
-      nombreMunicipio: municipio['nombre_municipio'] ?? 'Municipio',
-      fechaInicio: json['fecha_inicio'] ?? '',
-      fechaFin: json['fecha_fin'] ?? '',
-      // En tu JSON latitud/longitud vienen intercambiadas o en formato numérico
-      latitud: (municipio['longitud'] as num?)?.toDouble() ?? 0.0,
-      longitud: (municipio['latitud'] as num?)?.toDouble() ?? 0.0,
-      numAsistentes: json['num_asistentes'] ?? 0,
-      asistire: json['asistire'] ?? false,
-    );
-  }
-
-  // Método helper para formatear fechas individuales o rangos
-  static String _formatearFecha(String fechaStr) {
-    if (fechaStr.isEmpty) return '';
-    try {
-      DateTime d = DateTime.parse(fechaStr);
-      String dia = d.day.toString().padLeft(2, '0');
-      String mes = d.month.toString().padLeft(2, '0');
-      return '$dia/$mes/${d.year}';
-    } catch (_) {
-      return fechaStr;
-    }
-  }
-
-  // Getter para obtener el rango formateado: "16/06/2027 - 20/06/2027"
-  String get rangoFechasFormateado {
-    if (fechaInicio.isEmpty || fechaFin.isEmpty) return '';
-
-    String inicio = _formatearFecha(fechaInicio);
-    String fin = _formatearFecha(fechaFin);
-
-    if (inicio == fin) {
-      return inicio; // Si la fiesta dura un solo día
-    }
-    return '$inicio - $fin';
-  }
-}
+import 'fiesta_item.dart';
+import 'fiesta_card.dart';
 
 class ListaFiestasScreen extends StatefulWidget {
   const ListaFiestasScreen({super.key});
@@ -88,13 +22,14 @@ class ListaFiestasScreen extends StatefulWidget {
 }
 
 class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
-  DateTime _fechaSeleccionada = DateTime.now();
+  DateTime _fechaSeleccionada = DateTime(2027, 5, 1);
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
   List<FiestaItem> _fiestasReales = [];
   bool _cargando = false;
   String? _error;
+  bool _vistaMapa = false; // false = lista, true = mapa
 
   @override
   void initState() {
@@ -177,6 +112,11 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         _cargando = false;
       });
     }
+  }
+
+  // Redibuja la pantalla cuando cambia una fiesta (p. ej. al pulsar "Voy a ir")
+  void _refrescar() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _seleccionarFecha(BuildContext context) async {
@@ -328,6 +268,12 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                       ),
                     ),
                   )
+                : _vistaMapa
+                ? FiestasMapaView(
+                    fiestas: _fiestasReales,
+                    dia: _fechaSeleccionada,
+                    onChanged: _refrescar,
+                  )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16.0,
@@ -335,178 +281,10 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                     ),
                     itemCount: _fiestasReales.length,
                     itemBuilder: (context, index) {
-                      final fiesta = _fiestasReales[index];
-
-                      return Card(
-                        elevation: 2,
-                        margin: const EdgeInsets.only(bottom: 12.0),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // FILA SUPERIOR: Nombre de la fiesta y Municipio
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        // Nombre de la fiesta (ej. San Fermines)
-                                        Text(
-                                          fiesta.nombreFiesta,
-                                          style: const TextStyle(
-                                            fontSize: 18,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFF111111),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        // Municipio con icono (ej. Pamplona)
-                                        Row(
-                                          children: [
-                                            const Icon(
-                                              Icons.location_on,
-                                              size: 16,
-                                              color: Color(0xFFE51400),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              fiesta.nombreMunicipio,
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                                color: Colors.grey.shade800,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-
-                              // FECHAS CON EL AÑO (ej. 06/07/2027 - 14/07/2027)
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.event,
-                                    size: 16,
-                                    color: Colors.grey,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    fiesta.rangoFechasFormateado,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                      color: Colors.grey.shade700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const Divider(height: 20),
-
-                              // FILA INFERIOR: Asistentes y Botón
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.people_alt,
-                                        size: 18,
-                                        color: Colors.grey,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        '${NumberFormat.decimalPattern('es').format(fiesta.numAsistentes)} acuden',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  ElevatedButton.icon(
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: fiesta.asistire
-                                          ? Colors.green.shade700
-                                          : const Color(0xFFE51400),
-                                      foregroundColor: Colors.white,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                    ),
-                                    icon: Icon(
-                                      fiesta.asistire
-                                          ? Icons.check
-                                          : Icons.add_task,
-                                      size: 18,
-                                    ),
-                                    label: Text(
-                                      fiesta.asistire
-                                          ? 'Confirmado'
-                                          : 'Voy a ir',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    onPressed: () async {
-                                      final nuevoEstado = !fiesta.asistire;
-
-                                      setState(() {
-                                        fiesta.asistire = nuevoEstado;
-                                        fiesta.numAsistentes += nuevoEstado
-                                            ? 1
-                                            : -1;
-                                      });
-
-                                      final ok = nuevoEstado
-                                          ? await ApiService.confirmarAsistencia(
-                                              fiesta.idFiesta,
-                                            )
-                                          : await ApiService.cancelarAsistencia(
-                                              fiesta.idFiesta,
-                                            );
-
-                                      if (!ok && mounted) {
-                                        setState(() {
-                                          fiesta.asistire = !nuevoEstado;
-                                          fiesta.numAsistentes += nuevoEstado
-                                              ? -1
-                                              : 1;
-                                        });
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
-                                              const SnackBar(
-                                                content: Text(
-                                                  'No se pudo actualizar la asistencia',
-                                                ),
-                                              ),
-                                            );
-                                      }
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
+                      return FiestaCard(
+                        fiesta: _fiestasReales[index],
+                        dia: _fechaSeleccionada,
+                        onChanged: _refrescar,
                       );
                     },
                   ),
@@ -525,21 +303,15 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                icon: const Icon(Icons.map),
-                label: const Text(
-                  'Cambiar Vista (Mapa)',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                icon: Icon(_vistaMapa ? Icons.list : Icons.map),
+                label: Text(
+                  _vistaMapa ? 'Cambiar Vista (Lista)' : 'Cambiar Vista (Mapa)',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'El mapa interactivo se activará en el MVP 2',
-                      ),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
+                onPressed: () => setState(() => _vistaMapa = !_vistaMapa),
               ),
             ),
           ),

@@ -24,6 +24,11 @@ class UsuarioUpdate(BaseModel):  # lo que el cliente manda para editar el perfil
     fecha_nacimiento: Optional[date] = None
 
 
+class CambioContrasena(BaseModel):  # lo que el cliente manda para cambiar la contraseña
+    contrasena_actual: str
+    contrasena_nueva: str
+
+
 class LoginRequest(BaseModel):  # lo que el cliente manda para loguearse
     identificador: str  # puede ser el email o el nombre de usuario
     contrasena: str
@@ -72,3 +77,9 @@ class FiestaOut(BaseModel):  # Fiesta sus datos y  municipio
 class FiestaListaOut(FiestaOut):  # fiesta + contador + si voy yo
     num_asistentes: int = 0
     asistire: bool = False
+
+class AsistenciaOut(BaseModel):  # un dia concreto al que voy (para el perfil)
+    id_fiesta: int
+    nombre_fiesta: str
+    fecha_asistencia: date
+    municipio: MunicipioOut

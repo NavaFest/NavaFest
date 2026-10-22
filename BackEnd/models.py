@@ -6,7 +6,7 @@ from database import Base
 AHORA_UTC = text("timezone('utc'::text, now())")
 
 
-def ahora():  # fecha y hora actual  la usa Usuario al crearse
+def ahora():  # fecha y hora actual la usa Usuario al crearse
     return datetime.now(timezone.utc)
 
 
@@ -66,6 +66,7 @@ class Asistencia(Base): #Relacion entre Usuarios y sus fiestas a las que asisten
     id_usuario = Column(BigInteger, ForeignKey("usuarios.id_usuario"), primary_key=True)
     id_fiesta = Column(BigInteger, ForeignKey("fiestas.id_fiesta"), primary_key=True)
     fecha_confirmacion = Column(DateTime(timezone=True), nullable=False, server_default=AHORA_UTC)
+    fecha_asistencia = Column(Date, primary_key=True)
 
     usuario = relationship("Usuario", back_populates="asistencias")
     fiesta = relationship("Fiesta", back_populates="asistencias")

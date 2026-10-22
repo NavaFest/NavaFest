@@ -6,7 +6,7 @@ from sqlalchemy import or_
 from jose import jwt
 from database import SessionLocal
 from models import Usuario
-from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUpdate
+from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUpdate, CambioContrasena
 from models import ahora  
 from seguridad import get_usuario_actual  
 
@@ -130,3 +130,26 @@ def editar_perfil(datos: UsuarioUpdate, usuario: Usuario = Depends(get_usuario_a
 
     return yo
 
+
+
+@router.put("/me/contrasena")  # PUT /auth/me/contrasena  cambiar la contraseña
+def cambiar_contrasena(datos: CambioContrasena, usuario: Usuario = Depends(get_usuario_actual)):
+    db = SessionLocal()
+    yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
+
+    #comprueba contraseña actual
+    actual_correcta = bcrypt.checkpw(
+        datos.contrasena_actual.encode("utf-8"),
+        yo.contrasena_hash.encode("utf-8"),
+    )
+    if not actual_correcta: #si no es correcta
+        db.close()
+        raise HTTPException(status_code=400, detail="La contraseña actual no es correcta")
+    
+    #encripta nueva contraseña y se guarda 
+    hash_bytes = bcrypt.hashpw(datos.contrasena_nueva.encode("utf-8"), bcrypt.gensalt())
+    yo.contrasena_hash = hash_bytes.decode("utf-8")
+    db.commit()
+    db.close()
+
+    return {"mensaje": "Contraseña cambiada correctamente"}
