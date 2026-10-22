@@ -5,8 +5,8 @@ from fastapi import APIRouter, HTTPException, Depends
 from sqlalchemy.orm import joinedload
 from database import SessionLocal
 from models import Fiesta, Usuario, Asistencia
-from schemas import FiestaOut, FiestaListaOut
-from seguridad import get_usuario_actual  # el portero que comprueba el token
+from schemas import FiestaOut, FiestaListaOut, AsistenciaOut
+from seguridad import get_usuario_actual 
 
 router = APIRouter(prefix="/fiestas", tags=["fiestas"])  # rutas -> /fiestas
 
@@ -43,8 +43,7 @@ def listar_fiestas(fecha: Optional[date] = None,
         db.close()
 
 
-# OJO: esta ruta va ANTES de "/{id_fiesta}", si no FastAPI pensaria que "mis-asistencias" es un id
-@router.get("/mis-asistencias", response_model=List[FiestaListaOut])  # fiestas a las que voy
+@router.get("/mis-asistencias", response_model=List[AsistenciaOut])  # fiestas a las que voy
 def mis_asistencias(usuario: Usuario = Depends(get_usuario_actual)):
     db = SessionLocal()
     try:
