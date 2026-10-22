@@ -1,7 +1,8 @@
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+
 
 class Sesion {
   static String? token;
@@ -53,37 +54,33 @@ class ApiService {
   }
 
   // INICIAR SESIÓN (POST)
-  static Future<bool> login(String usuario, String contrasena) async {
+static Future<bool> login(String usuario, String contrasena) async {
     try {
-      // 1. Añadimos el /auth a la ruta
       final url = Uri.parse('$baseUrl/auth/login');
-
       final response = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'identificador':
-              usuario, // 2. Cambiamos 'nombre_usuario' por 'identificador'
-          'contrasena': contrasena,
-        }),
+        body: jsonEncode({'identificador': usuario, 'contrasena': contrasena}),
       );
 
       if (response.statusCode == 200) {
+        final token = jsonDecode(response.body)['access_token'];
+        Sesion.token = token; // Guardamos en la variable rápida
+        
+        // Guardamos en la memoria permanente
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('token', token);
+        
         print('✅ Login exitoso');
-        // Opcional: Aquí verás el token que te devuelve Python en consola
-        print(response.body);
-        Sesion.token = jsonDecode(response.body)['access_token'];
         return true;
       } else {
-        print('❌ Error de login: ${response.statusCode} - ${response.body}');
+        print('❌ Error de login: ${response.statusCode}');
         return false;
       }
     } catch (e) {
-      print('❌ Error de conexión: $e');
       return false;
     }
   }
-
   // OBTENER FIESTAS POR FECHA (GET CON TOKEN)
   static Future<List<dynamic>> obtenerFiestasPorFecha(String fecha) async {
     try {
@@ -219,4 +216,60 @@ class ApiService {
       return [];
     }
   }
+
+
+  // --- 3. ACTUALIZAR PERFIL ---
+  static Future<bool> editarPerfil(Map<String, dynamic> datosNuevos) async {
+    try {
+      if (Sesion.token == null) return false;
+
+      final url = Uri.parse('$baseUrl/auth/me');
+      final response = await http.put(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${Sesion.token}'
+        },
+        body: jsonEncode(datosNuevos),
+      );
+
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // --- 4. CERRAR SESIÓN ---
+  static Future<void> cerrarSesion() async {
+    Sesion.token = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('token');
+  }
+
+
+  static Future<Map<String, dynamic>?> obtenerMiPerfil() async {
+    try {
+      // Si la variable rápida está vacía, intentamos recuperarla de la memoria
+      if (Sesion.token == null) {
+        final prefs = await SharedPreferences.getInstance();
+        Sesion.token = prefs.getString('token');
+      }
+      
+      if (Sesion.token == null) return null; // No hay sesión iniciada
+
+      final url = Uri.parse('$baseUrl/auth/me');
+      final response = await http.get(
+        url,
+        headers: {'Authorization': 'Bearer ${Sesion.token}'},
+      );
+
+      if (response.statusCode == 200) {
+        return jsonDecode(utf8.decode(response.bodyBytes));
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
 }
