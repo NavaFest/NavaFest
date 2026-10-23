@@ -53,7 +53,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               title: const Text('Verificación de Correo'),
               content: Column(
-                mainAxisSize: MinAxisSize.min,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     'Hemos enviado un código de 6 dígitos a:\n$email',
