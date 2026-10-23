@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:navarrafest/services/api_service.dart'; 
+import 'package:navarrafest/services/api_service.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -17,11 +17,166 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _confirmPasswordController =
+      TextEditingController();
+
   String? _selectedSex;
   DateTime? _birthDate;
+  bool _cargando = false;
 
   String _formatDate(DateTime date) {
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+  }
+
+  void _mostrarDialogoCodigoVerificacion(
+    String email,
+    String usuario,
+    String contrasena,
+    String nombre,
+    String apellido1,
+    String apellido2,
+    String sexo,
+    String fechaNacimiento,
+  ) {
+    final TextEditingController codigoController = TextEditingController();
+    bool verificando = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              title: const Text('Verificación de Correo'),
+              content: Column(
+                mainAxisSize: MinAxisSize.min,
+                children: [
+                  Text(
+                    'Hemos enviado un código de 6 dígitos a:\n$email',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: codigoController,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 20,
+                      letterSpacing: 4,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Código de 6 dígitos',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (verificando) ...[
+                    const SizedBox(height: 12),
+                    const CircularProgressIndicator(color: Colors.red),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text(
+                    'Cancelar',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red.shade800,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: verificando
+                      ? null
+                      : () async {
+                          final codigo = codigoController.text.trim();
+                          if (codigo.length != 6) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Introduce los 6 dígitos del código',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+
+                          setDialogState(() => verificando = true);
+
+                          final codigoValido = await ApiService.verificarCodigo(
+                            email,
+                            codigo,
+                          );
+
+                          if (!context.mounted) return;
+
+                          if (codigoValido) {
+                            final exitoRegistro =
+                                await ApiService.registrarUsuario(
+                                  usuario,
+                                  email,
+                                  contrasena,
+                                  nombre,
+                                  apellido1,
+                                  apellido2,
+                                  sexo,
+                                  fechaNacimiento,
+                                );
+
+                            if (context.mounted) {
+                              Navigator.pop(dialogContext);
+                              if (exitoRegistro) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      '¡Cuenta verificada y creada con éxito!',
+                                    ),
+                                    backgroundColor: Colors.green,
+                                  ),
+                                );
+                                Navigator.pop(context);
+                              } else {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Error al registrar usuario en la BBDD.',
+                                    ),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              }
+                            }
+                          } else {
+                            setDialogState(() => verificando = false);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Código incorrecto o expirado.',
+                                  ),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        },
+                  child: const Text('Verificar y Registrar'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   // Función para abrir el calendario de selección de fecha
@@ -244,56 +399,117 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   const SizedBox(height: 28),
 
-// Botón Confirmar Registro
+                  //Campo Repetir Contraseña
+                  TextField(
+                    controller: _confirmPasswordController,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: 'Repetir Contraseña',
+                      prefixIcon: const Icon(
+                        Icons.lock_outline,
+                        color: Colors.red,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+
+                  // Botón Confirmar Registro
                   ElevatedButton(
-                    onPressed: () async {
-                      // 1. Recoger los datos de los campos
-                      final nombre = _firstNameController.text.trim();
-                      final apellido1 = _firstLastNameController.text.trim();
-                      final apellido2 = _secondLastNameController.text.trim(); // Puede estar vacío
-                      final email = _emailController.text.trim();
-                      final usuario = _usernameController.text.trim();
-                      final contrasena = _passwordController.text.trim();
+                    onPressed: _cargando
+                        ? null // Deshabilita el botón si está enviando el correo
+                        : () async {
+                            // 1. Recoger los datos de los campos
+                            final nombre = _firstNameController.text.trim();
+                            final apellido1 = _firstLastNameController.text
+                                .trim();
+                            final apellido2 = _secondLastNameController.text
+                                .trim();
+                            final email = _emailController.text.trim();
+                            final usuario = _usernameController.text.trim();
+                            final contrasena = _passwordController.text.trim();
+                            final confirmarContrasena =
+                                _confirmPasswordController.text.trim();
 
-                      // 2. Validar campos obligatorios
-                      if (nombre.isEmpty || apellido1.isEmpty || email.isEmpty || 
-                          usuario.isEmpty || contrasena.isEmpty || _birthDate == null || _selectedSex == null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Por favor, rellena todos los campos obligatorios')),
-                        );
-                        return;
-                      }
+                            // 2. Validar campos obligatorios
+                            if (nombre.isEmpty ||
+                                apellido1.isEmpty ||
+                                email.isEmpty ||
+                                usuario.isEmpty ||
+                                contrasena.isEmpty ||
+                                confirmarContrasena.isEmpty ||
+                                _birthDate == null ||
+                                _selectedSex == null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Por favor, rellena todos los campos obligatorios',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
 
-                      // 3. Formatear la fecha para Python (AAAA-MM-DD)
-                      final fechaPython = '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}';
+                            // Comprobar que las contraseñas coinciden
+                            if (contrasena != confirmarContrasena) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Las contraseñas no coinciden. Verifícalas.',
+                                  ),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                              return;
+                            }
 
-                      // 4 y 5. Enviar a la base de datos (con la palabra exacta)
-                      final exito = await ApiService.registrarUsuario(
-                        usuario, email, contrasena, nombre, apellido1, apellido2, _selectedSex!, fechaPython
-                      );
+                            // Activar la animación de carga en el botón
+                            setState(() {
+                              _cargando = true;
+                            });
 
-                      // 6. Gestionar la respuesta del servidor
-                      if (context.mounted) {
-                        if (exito) {
-                          // Si ha ido bien, mostramos verde y volvemos al Login
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('¡Cuenta creada correctamente! Inicia sesión.'),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
-                          Navigator.pop(context);
-                        } else {
-                          // Si Python rechaza (ej: email repetido), mostramos error
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: const Text('Error al crear la cuenta (¿Usuario/Email ya existe?)'),
-                              backgroundColor: Colors.red.shade800,
-                            ),
-                          );
-                        }
-                      }
-                    },
+                            // 3. Formatear la fecha para Python (AAAA-MM-DD)
+                            final fechaPython =
+                                '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}';
+
+                            // 4. Solicitar el envío del código de 6 dígitos al correo
+                            final envioExitoso =
+                                await ApiService.solicitarCodigoVerificacion(
+                                  email,
+                                );
+
+                            // Desactivar la animación de carga al recibir respuesta
+                            if (mounted) {
+                              setState(() {
+                                _cargando = false;
+                              });
+                            }
+
+                            // 5. Si el correo se envió con éxito, abrimos el diálogo de verificación
+                            if (envioExitoso && mounted) {
+                              _mostrarDialogoCodigoVerificacion(
+                                email,
+                                usuario,
+                                contrasena,
+                                nombre,
+                                apellido1,
+                                apellido2,
+                                _selectedSex!,
+                                fechaPython,
+                              );
+                            } else if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Error al enviar el correo de verificación. Revisa el email.',
+                                  ),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.red.shade800,
                       foregroundColor: Colors.white,
@@ -302,13 +518,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    child: const Text(
-                      'Crear cuenta',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: _cargando
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2.5,
+                            ),
+                          )
+                        : const Text(
+                            'Crear cuenta',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ],
               ),

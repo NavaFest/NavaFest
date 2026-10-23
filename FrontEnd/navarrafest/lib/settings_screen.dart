@@ -18,8 +18,12 @@ class _AjustesScreenState extends State<AjustesScreen> {
   final TextEditingController _apellidosController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
-  final TextEditingController _passwordActualController = TextEditingController();
-  final TextEditingController _passwordNuevaController = TextEditingController();
+  final TextEditingController _passwordActualController =
+      TextEditingController();
+  final TextEditingController _passwordNuevaController =
+      TextEditingController();
+  final TextEditingController _passwordConfirmarController =
+      TextEditingController();
 
   @override
   void initState() {
@@ -35,7 +39,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
     if (perfil != null) {
       setState(() {
         _nombreController.text = perfil['nombre'] ?? '';
-        _apellidosController.text = '${perfil['apellido1'] ?? ''} ${perfil['apellido2'] ?? ''}'.trim();
+        _apellidosController.text =
+            '${perfil['apellido1'] ?? ''} ${perfil['apellido2'] ?? ''}'.trim();
         _emailController.text = perfil['email'] ?? '';
         _usernameController.text = perfil['nombre_usuario'] ?? '';
         _misFiestas = asistencias;
@@ -49,7 +54,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
   Future<void> _guardarCambiosPerfil() async {
     final apellidos = _apellidosController.text.trim().split(' ');
     final apellido1 = apellidos.isNotEmpty ? apellidos[0] : '';
-    final apellido2 = apellidos.length > 1 ? apellidos.sublist(1).join(' ') : '';
+    final apellido2 = apellidos.length > 1
+        ? apellidos.sublist(1).join(' ')
+        : '';
 
     final exito = await ApiService.editarPerfil({
       "nombre": _nombreController.text.trim(),
@@ -63,25 +70,32 @@ class _AjustesScreenState extends State<AjustesScreen> {
       setState(() => _editandoPerfil = false);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Perfil actualizado correctamente.'), backgroundColor: Colors.green),
+          const SnackBar(
+            content: Text('Perfil actualizado correctamente.'),
+            backgroundColor: Colors.green,
+          ),
         );
       }
     } else {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: const Text('Error. Usuario/Email en uso.'), backgroundColor: Colors.red.shade800),
+          SnackBar(
+            content: const Text('Error. Usuario/Email en uso.'),
+            backgroundColor: Colors.red.shade800,
+          ),
         );
       }
     }
   }
 
   void _mostrarDialogoCambiarPassword() {
-    // Código visual para cambiar contraseña (lo dejamos como estaba)
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Text('Cambiar Contraseña'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -89,20 +103,44 @@ class _AjustesScreenState extends State<AjustesScreen> {
               TextField(
                 controller: _passwordActualController,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Contraseña actual', prefixIcon: Icon(Icons.lock_outline, color: Colors.red)),
+                decoration: const InputDecoration(
+                  labelText: 'Contraseña actual',
+                  prefixIcon: Icon(Icons.lock_outline, color: Colors.red),
+                ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _passwordNuevaController,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Nueva contraseña', prefixIcon: Icon(Icons.lock, color: Colors.red)),
+                decoration: const InputDecoration(
+                  labelText: 'Nueva contraseña',
+                  prefixIcon: Icon(Icons.lock, color: Colors.red),
+                ),
+              ),
+              const SizedBox(height: 12),
+              // 👇 NUEVO CAMPO DE CONFIRMACIÓN
+              TextField(
+                controller: _passwordConfirmarController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Repetir nueva contraseña',
+                  prefixIcon: Icon(Icons.lock, color: Colors.red),
+                ),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+              onPressed: () {
+                _passwordActualController.clear();
+                _passwordNuevaController.clear();
+                _passwordConfirmarController.clear();
+                Navigator.pop(context);
+              },
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(color: Colors.grey),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -112,23 +150,37 @@ class _AjustesScreenState extends State<AjustesScreen> {
               onPressed: () async {
                 final actual = _passwordActualController.text.trim();
                 final nueva = _passwordNuevaController.text.trim();
+                final confirmar = _passwordConfirmarController.text.trim();
 
-                // 1. Comprobar que ha escrito las dos
-                if (actual.isEmpty || nueva.isEmpty) {
+                // 1. Comprobar que no hay campos vacíos
+                if (actual.isEmpty || nueva.isEmpty || confirmar.isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Rellena las dos contraseñas')),
+                    const SnackBar(
+                      content: Text('Por favor, rellena todos los campos.'),
+                    ),
                   );
                   return;
                 }
 
-                // 2. Mandarlas al backend
+                // 2. Validar que la nueva contraseña y su confirmación coincidan
+                if (nueva != confirmar) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Las nuevas contraseñas no coinciden.'),
+                      backgroundColor: Colors.red,
+                    ),
+                  );
+                  return;
+                }
+
+                // 3. Si coinciden, llamar a la API
                 final error = await ApiService.cambiarContrasena(actual, nueva);
-                if (!context.mounted) return; // por si se ha cerrado la pantalla mientras esperaba
+                if (!context.mounted) return;
 
                 if (error == null) {
-                  // 3a. Ha ido bien: limpiar, cerrar el dialogo y avisar
                   _passwordActualController.clear();
                   _passwordNuevaController.clear();
+                  _passwordConfirmarController.clear();
                   Navigator.pop(context);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
@@ -137,12 +189,10 @@ class _AjustesScreenState extends State<AjustesScreen> {
                     ),
                   );
                 } else {
-                  // 3b. Ha fallado: el dialogo sigue abierto y se enseña el error
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(error), backgroundColor: Colors.red),
                   );
                 }
-
               },
               child: const Text('Guardar'),
             ),
@@ -162,7 +212,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
   @override
   Widget build(BuildContext context) {
     if (_cargando) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator(color: Colors.red)));
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator(color: Colors.red)),
+      );
     }
 
     return Scaffold(
@@ -179,15 +231,37 @@ class _AjustesScreenState extends State<AjustesScreen> {
             // TARJETA DE USUARIO
             Card(
               elevation: 3,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(20.0),
                 child: Column(
                   children: [
-                    CircleAvatar(radius: 40, backgroundColor: Colors.red.shade100, child: Icon(Icons.person, size: 50, color: Colors.red.shade800)),
+                    CircleAvatar(
+                      radius: 40,
+                      backgroundColor: Colors.red.shade100,
+                      child: Icon(
+                        Icons.person,
+                        size: 50,
+                        color: Colors.red.shade800,
+                      ),
+                    ),
                     const SizedBox(height: 12),
-                    Text('${_nombreController.text} ${_apellidosController.text}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                    Text('@${_usernameController.text}', style: TextStyle(fontSize: 14, color: Colors.grey.shade600)),
+                    Text(
+                      '${_nombreController.text} ${_apellidosController.text}',
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      '@${_usernameController.text}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -197,7 +271,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
             // ESTADÍSTICAS Y FIESTAS
             Card(
               elevation: 3,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
@@ -207,31 +283,70 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       children: [
                         Icon(Icons.bar_chart, color: Colors.red.shade800),
                         const SizedBox(width: 8),
-                        const Text('Mis Estadísticas de Fiestas', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                        const Text(
+                          'Mis Estadísticas de Fiestas',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ],
                     ),
                     const Divider(height: 24),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildStatBox(count: _misFiestas.length.toString(), label: 'Fiestas anotadas'),
+                        _buildStatBox(
+                          count: _misFiestas.length.toString(),
+                          label: 'Fiestas anotadas',
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),
-                    const Text('Listado de festividades confirmadas:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    const Text(
+                      'Listado de festividades confirmadas:',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     _misFiestas.isEmpty
                         ? Padding(
                             padding: const EdgeInsets.symmetric(vertical: 12.0),
-                            child: Text('Aún no has confirmado asistencia a ninguna fiesta.', style: TextStyle(color: Colors.grey.shade600, fontStyle: FontStyle.italic)),
+                            child: Text(
+                              'Aún no has confirmado asistencia a ninguna fiesta.',
+                              style: TextStyle(
+                                color: Colors.grey.shade600,
+                                fontStyle: FontStyle.italic,
+                              ),
+                            ),
                           )
                         : Column(
-                            children: _misFiestas.map((fiesta) => ListTile(
-                              leading: const Icon(Icons.check_circle, color: Colors.green),
-                              title: Text(fiesta['nombre'] ?? '', style: const TextStyle(fontWeight: FontWeight.w500)),
-                              subtitle: Text(fiesta['fecha'] ?? '', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                              dense: true,
-                            )).toList(),
+                            children: _misFiestas
+                                .map(
+                                  (fiesta) => ListTile(
+                                    leading: const Icon(
+                                      Icons.check_circle,
+                                      color: Colors.green,
+                                    ),
+                                    title: Text(
+                                      fiesta['nombre'] ?? '',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      fiesta['fecha'] ?? '',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    dense: true,
+                                  ),
+                                )
+                                .toList(),
                           ),
                   ],
                 ),
@@ -242,7 +357,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
             // DATOS PERSONALES
             Card(
               elevation: 3,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
@@ -253,28 +370,70 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.badge_outlined, color: Colors.red.shade800),
+                            Icon(
+                              Icons.badge_outlined,
+                              color: Colors.red.shade800,
+                            ),
                             const SizedBox(width: 8),
-                            const Text('Datos Personales', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                            const Text(
+                              'Datos Personales',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ],
                         ),
                         IconButton(
-                          icon: Icon(_editandoPerfil ? Icons.check : Icons.edit, color: Colors.red.shade800),
+                          icon: Icon(
+                            _editandoPerfil ? Icons.check : Icons.edit,
+                            color: Colors.red.shade800,
+                          ),
                           onPressed: () {
-                            if (_editandoPerfil) _guardarCambiosPerfil();
-                            else setState(() => _editandoPerfil = true);
+                            if (_editandoPerfil)
+                              _guardarCambiosPerfil();
+                            else
+                              setState(() => _editandoPerfil = true);
                           },
                         ),
                       ],
                     ),
                     const Divider(height: 16),
-                    TextField(controller: _nombreController, enabled: _editandoPerfil, decoration: const InputDecoration(labelText: 'Nombre', prefixIcon: Icon(Icons.person))),
+                    TextField(
+                      controller: _nombreController,
+                      enabled: _editandoPerfil,
+                      decoration: const InputDecoration(
+                        labelText: 'Nombre',
+                        prefixIcon: Icon(Icons.person),
+                      ),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: _apellidosController, enabled: _editandoPerfil, decoration: const InputDecoration(labelText: 'Apellidos', prefixIcon: Icon(Icons.badge))),
+                    TextField(
+                      controller: _apellidosController,
+                      enabled: _editandoPerfil,
+                      decoration: const InputDecoration(
+                        labelText: 'Apellidos',
+                        prefixIcon: Icon(Icons.badge),
+                      ),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: _emailController, enabled: _editandoPerfil, decoration: const InputDecoration(labelText: 'Correo electrónico', prefixIcon: Icon(Icons.email))),
+                    TextField(
+                      controller: _emailController,
+                      enabled: _editandoPerfil,
+                      decoration: const InputDecoration(
+                        labelText: 'Correo electrónico',
+                        prefixIcon: Icon(Icons.email),
+                      ),
+                    ),
                     const SizedBox(height: 12),
-                    TextField(controller: _usernameController, enabled: _editandoPerfil, decoration: const InputDecoration(labelText: 'Usuario', prefixIcon: Icon(Icons.account_box))),
+                    TextField(
+                      controller: _usernameController,
+                      enabled: _editandoPerfil,
+                      decoration: const InputDecoration(
+                        labelText: 'Usuario',
+                        prefixIcon: Icon(Icons.account_box),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -285,9 +444,16 @@ class _AjustesScreenState extends State<AjustesScreen> {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade800, side: BorderSide(color: Colors.red.shade800), padding: const EdgeInsets.symmetric(vertical: 12)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade800,
+                  side: BorderSide(color: Colors.red.shade800),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
                 icon: const Icon(Icons.key),
-                label: const Text('Cambiar Contraseña', style: TextStyle(fontWeight: FontWeight.bold)),
+                label: const Text(
+                  'Cambiar Contraseña',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
                 onPressed: _mostrarDialogoCambiarPassword,
               ),
             ),
@@ -295,9 +461,16 @@ class _AjustesScreenState extends State<AjustesScreen> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade800, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red.shade800,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
                 icon: const Icon(Icons.logout),
-                label: const Text('Cerrar Sesión', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                label: const Text(
+                  'Cerrar Sesión',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
                 onPressed: _cerrarSesion,
               ),
             ),
@@ -310,12 +483,30 @@ class _AjustesScreenState extends State<AjustesScreen> {
   Widget _buildStatBox({required String count, required String label}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.red.shade200)),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.red.shade200),
+      ),
       child: Column(
         children: [
-          Text(count, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.red.shade800)),
+          Text(
+            count,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Colors.red.shade800,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade700, fontWeight: FontWeight.w500)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              color: Colors.grey.shade700,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
       ),
     );
