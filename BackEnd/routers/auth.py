@@ -1,6 +1,6 @@
 import os
 import time
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks, status
 import bcrypt
 from sqlalchemy import or_
 from jose import jwt
@@ -10,9 +10,80 @@ from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUp
 from models import ahora  
 from seguridad import get_usuario_actual  
 
+import random
+from pydantic import BaseModel, EmailStr
+from fastapi_mail import FastMail, MessageSchema, ConnectionConfig, MessageType
+
+
 router = APIRouter(prefix="/auth", tags=["auth"]) #--> Ruta auth
 
 SECRET_KEY = os.getenv("SECRET_KEY")  # clave secreta Tokens
+
+
+# 1. Configuración de credenciales de envío leyendo desde el entorno
+conf = ConnectionConfig(
+    MAIL_USERNAME=os.getenv("MAIL_USERNAME"),
+    MAIL_PASSWORD=os.getenv("MAIL_PASSWORD"),
+    MAIL_FROM=os.getenv("MAIL_USERNAME"),
+    MAIL_PORT=587,
+    MAIL_SERVER="smtp.gmail.com",
+    MAIL_STARTTLS=True,
+    MAIL_SSL_TLS=False,
+    USE_CREDENTIALS=True
+)
+
+# Diccionario en memoria para almacenar provisionalmente los códigos {"correo@ejemplo.com": "123456"}
+codigos_verificacion = {}
+
+# Estructura de las peticiones
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+class CodigoVerificationRequest(BaseModel):
+    email: EmailStr
+    codigo: str
+
+
+# ENDPOINT 1: POST /auth/solicitar-codigo -> Envia el código de 6 dígitos por email
+@router.post("/solicitar-codigo")
+async def solicitar_codigo(datos: EmailRequest, background_tasks: BackgroundTasks):
+    codigo = str(random.randint(100000, 999999))
+    codigos_verificacion[datos.email] = codigo
+
+    mensaje = MessageSchema(
+        subject="Código de verificación - NavaFest",
+        recipients=[datos.email],
+        body=f"Hola,\n\nTu código de verificación para completar tu registro en NavaFest es: {codigo}\n\nSi no has solicitado este registro, puedes ignorar este mensaje.",
+        subtype=MessageType.plain
+    )
+
+    fm = FastMail(conf)
+    # Envío asíncrono en segundo plano para responder rápido a la app
+    background_tasks.add_task(fm.send_message, mensaje)
+
+    return {"mensaje": "Código de verificación enviado al correo."}
+
+
+# ENDPOINT 2: POST /auth/verificar-codigo -> Comprueba el código tecleado por el usuario
+@router.post("/verificar-codigo")
+def verificar_codigo(datos: CodigoVerificationRequest):
+    codigo_guardado = codigos_verificacion.get(datos.email)
+
+    if not codigo_guardado:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se ha solicitado ningún código para este correo o ha expirado."
+        )
+
+    if codigo_guardado != datos.codigo.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El código de verificación es incorrecto."
+        )
+
+    # Si coincide, se elimina de la memoria
+    del codigos_verificacion[datos.email]
+    return {"mensaje": "Correo verificado correctamente."}
 
 
 @router.post("/registro", response_model=UsuarioOut)  # POST /auth/registro
