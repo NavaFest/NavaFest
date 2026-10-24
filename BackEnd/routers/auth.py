@@ -46,23 +46,19 @@ class CodigoVerificationRequest(BaseModel):
 
 # ENDPOINT 1: POST /auth/solicitar-codigo -> Envia el código de 6 dígitos por email
 @router.post("/solicitar-codigo")
-async def solicitar_codigo(datos: EmailRequest, background_tasks: BackgroundTasks):
-    codigo = str(random.randint(100000, 999999))
-    codigos_verificacion[datos.email] = codigo
-
-    mensaje = MessageSchema(
-        subject="Código de verificación - NavaFest",
-        recipients=[datos.email],
-        body=f"Hola,\n\nTu código de verificación para completar tu registro en NavaFest es: {codigo}\n\nSi no has solicitado este registro, puedes ignorar este mensaje.",
-        subtype=MessageType.plain
+async def solicitar_codigo(email: str, background_tasks: BackgroundTasks):
+    message = MessageSchema(
+        subject="Código de Verificación - NavaFest",
+        recipients=[email],
+        body="<h1>Tu código de verificación es: 123456</h1>",
+        subtype=MessageType.html
     )
 
     fm = FastMail(conf)
-    # Envío asíncrono en segundo plano para responder rápido a la app
-    background_tasks.add_task(fm.send_message, mensaje)
-
-    return {"mensaje": "Código de verificación enviado al correo."}
-
+    # Importante: Usar background_tasks para que Render no aborte el socket ASGI
+    background_tasks.add_task(fm.send_message, message)
+    
+    return {"message": "Solicitud de código procesada"}
 
 # ENDPOINT 2: POST /auth/verificar-codigo -> Comprueba el código tecleado por el usuario
 @router.post("/verificar-codigo")
