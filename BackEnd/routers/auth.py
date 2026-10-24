@@ -1,5 +1,6 @@
 import os
 import time
+import resend
 from fastapi import APIRouter, HTTPException, Depends, BackgroundTasks, status
 import bcrypt
 from sqlalchemy import or_
@@ -43,22 +44,39 @@ class CodigoVerificationRequest(BaseModel):
     email: EmailStr
     codigo: str
 
+# Configurar la API Key
+resend.api_key = os.getenv("RESEND_API_KEY")
 
 # ENDPOINT 1: POST /auth/solicitar-codigo -> Envia el código de 6 dígitos por email
 @router.post("/solicitar-codigo")
-async def solicitar_codigo(email: str, background_tasks: BackgroundTasks):
-    message = MessageSchema(
-        subject="Código de Verificación - NavaFest",
-        recipients=[email],
-        body="<h1>Tu código de verificación es: 123456</h1>",
-        subtype=MessageType.html
-    )
-
-    fm = FastMail(conf)
-    # Importante: Usar background_tasks para que Render no aborte el socket ASGI
-    background_tasks.add_task(fm.send_message, message)
+async def solicitar_codigo(datos: EmailRequest):
+    # 1. Generar un código aleatorio de 6 dígitos
+    codigo_aleatorio = str(random.randint(100000, 999999))
     
-    return {"message": "Solicitud de código procesada"}
+    # 2. Guardar en memoria para comprobarlo luego en /verificar-codigo
+    codigos_verificacion[datos.email] = codigo_aleatorio
+
+    try:
+        # 3. Enviar mediante la API HTTP de Resend
+        r = resend.Emails.send({
+            "from": "NavaFest <onboarding@resend.dev>",  # Dominio de pruebas de Resend
+            "to": [datos.email],
+            "subject": "Código de Verificación - NavaFest",
+            "html": f"""
+                <div style="font-family: Arial, sans-serif; padding: 20px;">
+                    <h2>¡Bienvenido a NavaFest! 🎉</h2>
+                    <p>Tu código de verificación para completar el registro es:</p>
+                    <h1 style="color: #4F46E5; letter-spacing: 5px;">{codigo_aleatorio}</h1>
+                    <p>Si no has solicitado este código, puedes ignorar este mensaje.</p>
+                </div>
+            """
+        })
+        return {"message": "Código enviado con éxito", "id": r["id"]}
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error al enviar el correo con Resend: {str(e)}"
+        )
 
 # ENDPOINT 2: POST /auth/verificar-codigo -> Comprueba el código tecleado por el usuario
 @router.post("/verificar-codigo")
