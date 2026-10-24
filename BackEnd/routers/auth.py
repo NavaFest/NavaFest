@@ -13,25 +13,13 @@ from seguridad import get_usuario_actual
 
 import random
 from pydantic import BaseModel, EmailStr
-from fastapi_mail import FastMail, MessageSchema, ConnectionConfig, MessageType
+
 
 
 router = APIRouter(prefix="/auth", tags=["auth"]) #--> Ruta auth
 
 SECRET_KEY = os.getenv("SECRET_KEY")  # clave secreta Tokens
 
-
-# 1. Configuración de credenciales de envío leyendo desde el entorno
-conf = ConnectionConfig(
-    MAIL_USERNAME=os.getenv("MAIL_USERNAME"),
-    MAIL_PASSWORD=os.getenv("MAIL_PASSWORD"),
-    MAIL_FROM=os.getenv("MAIL_USERNAME"),
-    MAIL_PORT=465,
-    MAIL_SERVER="smtp.gmail.com",
-    MAIL_STARTTLS=False,
-    MAIL_SSL_TLS=True,
-    USE_CREDENTIALS=True
-)
 
 # Diccionario en memoria para almacenar provisionalmente los códigos {"correo@ejemplo.com": "123456"}
 codigos_verificacion = {}
