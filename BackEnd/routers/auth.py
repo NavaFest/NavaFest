@@ -1,8 +1,8 @@
 import os
 import time
-import resend
 from fastapi import APIRouter, HTTPException, Depends, status
 import bcrypt
+import requests
 from sqlalchemy import or_
 from jose import jwt
 from database import SessionLocal
