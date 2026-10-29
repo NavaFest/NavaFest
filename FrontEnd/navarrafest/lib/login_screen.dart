@@ -11,61 +11,100 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  bool _cargando = false;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('NavarraFest'),
-        backgroundColor: Colors.red.shade800,
-        foregroundColor: Colors.white,
-        centerTitle: true,
-      ),
-      body: SafeArea(
+      backgroundColor: const Color(0xFFF8F9FA), // Fondo gris muy suave y limpio
+      body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            children: [
-              const SizedBox(height: 20),
-              // Tarjeta principal con sombras y bordes suaves
-              Card(
-                elevation: 4,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(24.0),
+          child: Container(
+            constraints: const BoxConstraints(
+              maxWidth: 420,
+            ), // Ancho máximo controlado y profesional para web/móvil
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Tarjeta principal del formulario
+                Container(
+                  padding: const EdgeInsets.all(32.0),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(
+                      24,
+                    ), // Bordes más redondeados y modernos
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.06),
+                        blurRadius: 20,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Icon(
-                        Icons.account_circle,
-                        size: 64,
-                        color: Colors.red,
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Iniciar Sesión',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
+                      // Icono superior con fondo rojo suave
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.festival_rounded, // Icono más acorde a la temática festiva
+                            size: 44,
+                            color: Colors.red.shade800,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 28),
+                      const SizedBox(height: 20),
+                      const Text(
+                        'NavarraFest',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Inicia sesión para continuar',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                      ),
+                      const SizedBox(height: 32),
 
                       // Campo Usuario
                       TextField(
                         controller: _usernameController,
                         decoration: InputDecoration(
-                          labelText: 'Usuario',
-                          prefixIcon: const Icon(Icons.person, color: Colors.red),
+                          labelText: 'Usuario o Correo',
+                          prefixIcon: Icon(
+                            Icons.person_outline,
+                            color: Colors.red.shade800,
+                          ),
+                          filled: true,
+                          fillColor: Colors.grey.shade100,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: Colors.red.shade800,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 16),
 
                       // Campo Contraseña
                       TextField(
@@ -73,102 +112,142 @@ class _LoginScreenState extends State<LoginScreen> {
                         obscureText: true,
                         decoration: InputDecoration(
                           labelText: 'Contraseña',
-                          prefixIcon: const Icon(Icons.lock, color: Colors.red),
+                          prefixIcon: Icon(
+                            Icons.lock_outline,
+                            color: Colors.red.shade800,
+                          ),
+                          filled: true,
+                          fillColor: Colors.grey.shade100,
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: Colors.red.shade800,
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 28),
 
-                      // Botón Entrar
+                      // Botón Entrar (Con toda tu lógica intacta)
                       ElevatedButton(
-                        onPressed: () async {
-                          // 1. Capturamos el texto escrito
-                          final usuario = _usernameController.text.trim();
-                          final contrasena = _passwordController.text.trim();
+                        onPressed: _cargando
+                            ? null
+                            : () async {
+                                final usuario = _usernameController.text.trim();
+                                final contrasena = _passwordController.text
+                                    .trim();
 
-                          // 2. Validamos que no estén vacíos
-                          if (usuario.isEmpty || contrasena.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Rellena todos los campos')),
-                            );
-                            return;
-                          }
+                                if (usuario.isEmpty || contrasena.isEmpty) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Rellena todos los campos'),
+                                    ),
+                                  );
+                                  return;
+                                }
 
-                          // 3. Enviamos los datos a Python
-                          final exito = await ApiService.login(usuario, contrasena);
+                                setState(() {
+                                  _cargando = true;
+                                });
 
-                          // 4. Si es correcto, cambiamos de pantalla
-                          if (exito) {
-                            if (context.mounted) {
-                              Navigator.pushReplacementNamed(context, '/festividades');
-                            }
-                          } else {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Usuario o contraseña incorrectos')),
-                              );
-                            }
-                          }
-                        },
+                                final exito = await ApiService.login(
+                                  usuario,
+                                  contrasena,
+                                );
+
+                                if (mounted) {
+                                  setState(() {
+                                    _cargando = false;
+                                  });
+                                }
+
+                                if (exito) {
+                                  if (context.mounted) {
+                                    Navigator.pushReplacementNamed(
+                                      context,
+                                      '/festividades',
+                                    );
+                                  }
+                                } else {
+                                  if (context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Usuario o contraseña incorrectos',
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                }
+                              },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red.shade800,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 16),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(14),
                           ),
+                          elevation: 0,
                         ),
-                        child: const Text(
-                          'Iniciar Sesión',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
+                        child: _cargando
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2.5,
+                                ),
+                              )
+                            : const Text(
+                                'Iniciar Sesión',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 32),
+                const SizedBox(height: 24),
 
-              // Bloque inferior para registro
-              Card(
-                elevation: 2,
-                color: Colors.red.shade50,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
+                // Bloque inferior para registro (Integrado con estilo limpio y tu ruta '/register')
+                Container(
+                  padding: const EdgeInsets.all(20.0),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.red.shade100),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
-                        '¿Todavía no tienes una cuenta?',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
+                      Text(
+                        '¿Todavía no tienes cuenta?',
+                        style: TextStyle(color: Colors.grey[600], fontSize: 13),
                       ),
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
+                      TextButton(
                         onPressed: () {
                           Navigator.pushNamed(context, '/register');
                         },
-                        icon: const Icon(Icons.person_add, color: Colors.red),
-                        label: const Text('Crear cuenta'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.red.shade800,
-                          side: BorderSide(color: Colors.red.shade800),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                        child: Text(
+                          'Crear cuenta',
+                          style: TextStyle(
+                            color: Colors.red.shade800,
+                            fontWeight: FontWeight.bold,
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 30), 
-              
-            ],
+              ],
+            ),
           ),
         ),
       ),

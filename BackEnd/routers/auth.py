@@ -22,7 +22,7 @@ SECRET_KEY = os.getenv("SECRET_KEY")  # clave secreta Tokens
 
 
 # Configurar la API Key
-BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
 SENDER_EMAIL = os.getenv("MAIL_USERNAME")
 
 # Diccionario en memoria para almacenar provisionalmente los códigos {"correo@ejemplo.com": "123456"}
@@ -45,45 +45,49 @@ async def solicitar_codigo(datos: EmailRequest):
     codigo_aleatorio = str(random.randint(100000, 999999))
     codigos_verificacion[datos.email] = codigo_aleatorio
 
-    # 2. Configurar la petición HTTP para la API de Brevo
-    url = "https://api.brevo.com/v3/smtp/email"
+    # 2. Configurar la petición HTTP para la API de SendGrid        
+    url = "https://api.sendgrid.com/v3/mail/send"
     headers = {
-        "accept": "application/json",
-        "api-key": BREVO_API_KEY,
+        "Authorization": f"Bearer {SENDGRID_API_KEY}",
         "content-type": "application/json"
     }
     
     payload = {
-        "sender": {
-            "name": "NavaFest",
-            "email": SENDER_EMAIL
-        },
-        "to": [
+        "personalizations": [
             {
-                "email": datos.email
+                "to": [{"email": datos.email}]
             }
         ],
+        "from": {
+            "email": SENDER_EMAIL,
+            "name": "NavaFest"
+        },
         "subject": "Código de Verificación - NavaFest",
-        "htmlContent": f"""
-            <div style="font-family: Arial, sans-serif; padding: 20px;">
-                <h2>¡Bienvenido a NavaFest! 🎉</h2>
-                <p>Tu código de verificación para completar el registro es:</p>
-                <h1 style="color: #4F46E5; letter-spacing: 5px;">{codigo_aleatorio}</h1>
-                <p>Si no has solicitado este código, puedes ignorar este mensaje.</p>
-            </div>
-        """
+        "content": [
+            {
+                "type": "text/html",
+                "value": f"""
+                    <div style="font-family: Arial, sans-serif; padding: 20px;">
+                        <h2>¡Bienvenido a NavaFest! </h2>
+                        <p>Tu código de verificación para completar el registro es:</p>
+                        <h1 style="color: #4F46E5; letter-spacing: 5px;">{codigo_aleatorio}</h1>
+                        <p>Si no has solicitado este correo, puedes ignorar este mensaje.</p>
+                    </div>
+                """
+            }
+        ]
     }
-
     try:
         response = requests.post(url, json=payload, headers=headers)
-        if response.status_code in [200, 201]:
+        if response.status_code in [200, 201, 202]:
             return {"message": "Código enviado con éxito"}
         else:
+            print(f"Error SendGrid: {response.status_code} - {response.text}")
             raise Exception(response.text)
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al enviar el correo con Brevo: {str(e)}"
+            detail=f"Error al enviar el correo con SendGrid: {str(e)}"
         )
 
 # ENDPOINT 2: POST /auth/verificar-codigo -> Comprueba el código tecleado por el usuario
