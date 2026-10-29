@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:table_calendar/table_calendar.dart'; // NECESARIO
+import 'package:table_calendar/table_calendar.dart'; 
 import 'package:navarrafest/services/api_service.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -24,7 +24,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
-  List<FiestaItem> _todasLasFiestas = [];
+  List<FiestaItem> _todasLasFiestas = []; 
   List<FiestaItem> _fiestasReales = [];
   List<MunicipioItem> _municipios = [];
   Set<DateTime> _diasConFiesta = {}; // Días que pintaremos de verde
@@ -38,7 +38,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
   void initState() {
     super.initState();
     initializeDateFormatting('es_ES', null);
-    _cargarTodasLasFiestas(); // Descargamos todas al inicio
+    _cargarTodasLasFiestas(); // Descargamos todas al inicio (unificado)
     _cargarMunicipios();
   }
 
@@ -60,7 +60,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     if (_errorMunicipios) _cargarMunicipios();
   }
 
-  // 1. DESCARGA EL CATÁLOGO COMPLETO PARA PINTAR EL CALENDARIO
+  // 1. DESCARGA EL CATÁLOGO COMPLETO (UNIFICADA)
   Future<void> _cargarTodasLasFiestas() async {
     setState(() {
       _cargando = true;
@@ -73,14 +73,12 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         headers['Authorization'] = 'Bearer ${Sesion.token}';
       }
 
-      // GET /fiestas/ (Sin fecha, para bajarlas todas)
       final response = await http.get(Uri.parse('$baseUrl/'), headers: headers);
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
         final listaTodas = data.map((item) => FiestaItem.fromJson(item)).toList();
 
-        // Calculamos qué días tienen fiesta
         Set<DateTime> dias = {};
         for (var fiesta in listaTodas) {
           if (fiesta.fechaInicio.isNotEmpty && fiesta.fechaFin.isNotEmpty) {
@@ -103,7 +101,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           _cargando = false;
         });
         
-        // Filtramos para la fecha seleccionada inicial
         _filtrarFiestasPorDia(_fechaSeleccionada);
       } else {
         setState(() {
@@ -148,7 +145,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     if (mounted) setState(() {});
   }
 
-  // 3. TU BOTÓN AHORA ABRE ESTE CALENDARIO EMERGENTE
+  // 3. CALENDARIO EMERGENTE CON CÍRCULOS VERDES
   Future<void> _seleccionarFecha(BuildContext context) async {
     DateTime focusedDay = _fechaSeleccionada;
 
@@ -171,7 +168,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                   focusedDay: focusedDay,
                   selectedDayPredicate: (day) => isSameDay(_fechaSeleccionada, day),
                   onDaySelected: (selectedDay, newFocusedDay) {
-                    // Al tocar un día, cerramos el popup y actualizamos
                     Navigator.pop(context);
                     _filtrarFiestasPorDia(selectedDay);
                   },
@@ -184,7 +180,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                     todayDecoration: BoxDecoration(color: Color(0xFFFAD9D5), shape: BoxShape.circle),
                     todayTextStyle: TextStyle(color: Color(0xFFAE4132), fontWeight: FontWeight.bold),
                   ),
-                  // AQUI DIBUJAMOS LOS CIRCULOS VERDES
                   calendarBuilders: CalendarBuilders(
                     defaultBuilder: (context, day, focusedDay) {
                       final normalizedDay = DateTime(day.year, day.month, day.day);
@@ -202,7 +197,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                           ),
                         );
                       }
-                      return null; // Días sin fiesta se pintan normal
+                      return null;
                     },
                   ),
                 ),
@@ -225,7 +220,8 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
       children: [
         FiestasMapaView(
           municipios: _municipios,
-          fiestas: _fiestasReales, 
+          fiestas: _fiestasReales, // Solo las del día seleccionado
+          todasLasFiestas: _todasLasFiestas, // Pasamos el array que esperaba tu compañero
           dia: _fechaSeleccionada,
           onChanged: _refrescar,
         ),
