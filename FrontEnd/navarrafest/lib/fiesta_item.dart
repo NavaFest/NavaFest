@@ -1,6 +1,7 @@
 // Modelo de datos para las Fiestas (compartido por la lista y el mapa)
 class FiestaItem {
   final int idFiesta;
+  final int idMunicipio;  
   final String nombreFiesta;
   final String nombreMunicipio;
   final String fechaInicio;
@@ -12,6 +13,7 @@ class FiestaItem {
 
   FiestaItem({
     required this.idFiesta,
+    required this.idMunicipio,
     required this.nombreFiesta,
     required this.nombreMunicipio,
     required this.fechaInicio,
@@ -28,6 +30,7 @@ class FiestaItem {
 
     return FiestaItem(
       idFiesta: json['id_fiesta'] ?? 0,
+      idMunicipio: json['id_municipio'] ?? 0,
       nombreFiesta: json['nombre_fiesta'] ?? 'Fiesta',
       nombreMunicipio: municipio['nombre_municipio'] ?? 'Municipio',
       fechaInicio: json['fecha_inicio'] ?? '',
