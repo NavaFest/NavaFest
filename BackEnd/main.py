@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from database import engine, Base
 import models
-from routers import municipios, auth, fiestas
+from routers import municipios, auth, fiestas, admin
 
 
 Base.metadata.create_all(bind=engine)
@@ -21,6 +21,7 @@ app.add_middleware(
 app.include_router(municipios.router)
 app.include_router(auth.router)
 app.include_router(fiestas.router)
+app.include_router(admin.router)  # administracion de usuarios (solo admins)
 
 
 @app.get("/")  
