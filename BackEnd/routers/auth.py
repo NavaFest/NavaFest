@@ -22,7 +22,7 @@ SECRET_KEY = os.getenv("SECRET_KEY")  # clave secreta Tokens
 
 
 # Configurar la API Key
-BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
 SENDER_EMAIL = os.getenv("MAIL_USERNAME")
 
 # Diccionario en memoria para almacenar provisionalmente los códigos {"correo@ejemplo.com": "123456"}
@@ -45,7 +45,7 @@ async def solicitar_codigo(datos: EmailRequest):
     codigo_aleatorio = str(random.randint(100000, 999999))
     codigos_verificacion[datos.email] = codigo_aleatorio
 
-    # 2. Configurar la petición HTTP para la API de Brevo
+    # 2. Configurar la petición HTTP para la API de SendGrid        
     url = "https://api.sendgrid.com/v3/mail/send"
     headers = {
         "Authorization": f"Bearer {SENDGRID_API_KEY}",
