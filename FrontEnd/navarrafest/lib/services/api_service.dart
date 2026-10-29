@@ -1,8 +1,9 @@
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
-import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 class Sesion {
   static String? token;
@@ -12,7 +13,7 @@ class ApiService {
   static const String baseUrl = 'https://navafest.onrender.com';
 
   // INICIAR SESIÓN (POST)
-static Future<bool> login(String usuario, String contrasena) async {
+  static Future<bool> login(String usuario, String contrasena) async {
     try {
       final url = Uri.parse('$baseUrl/auth/login');
       final response = await http.post(
@@ -24,11 +25,11 @@ static Future<bool> login(String usuario, String contrasena) async {
       if (response.statusCode == 200) {
         final token = jsonDecode(response.body)['access_token'];
         Sesion.token = token; // Guardamos en la variable rápida
-        
+
         // Guardamos en la memoria permanente
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('token', token);
-        
+
         print('✅ Login exitoso');
         return true;
       } else {
@@ -39,6 +40,7 @@ static Future<bool> login(String usuario, String contrasena) async {
       return false;
     }
   }
+
   // OBTENER FIESTAS POR FECHA (GET CON TOKEN)
   static Future<List<dynamic>> obtenerFiestasPorFecha(String fecha) async {
     try {
@@ -184,7 +186,8 @@ static Future<bool> login(String usuario, String contrasena) async {
         url,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${Sesion.token}', // el token guardado en el login
+          'Authorization':
+              'Bearer ${Sesion.token}', // el token guardado en el login
         },
         body: jsonEncode({
           'contrasena_actual': actual,
@@ -207,7 +210,6 @@ static Future<bool> login(String usuario, String contrasena) async {
     }
   }
 
-
   // --- 3. ACTUALIZAR PERFIL ---
   static Future<bool> editarPerfil(Map<String, dynamic> datosNuevos) async {
     try {
@@ -218,7 +220,7 @@ static Future<bool> login(String usuario, String contrasena) async {
         url,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ${Sesion.token}'
+          'Authorization': 'Bearer ${Sesion.token}',
         },
         body: jsonEncode(datosNuevos),
       );
@@ -236,7 +238,6 @@ static Future<bool> login(String usuario, String contrasena) async {
     await prefs.remove('token');
   }
 
-
   static Future<Map<String, dynamic>?> obtenerMiPerfil() async {
     try {
       // Si la variable rápida está vacía, intentamos recuperarla de la memoria
@@ -244,7 +245,7 @@ static Future<bool> login(String usuario, String contrasena) async {
         final prefs = await SharedPreferences.getInstance();
         Sesion.token = prefs.getString('token');
       }
-      
+
       if (Sesion.token == null) return null; // No hay sesión iniciada
 
       final url = Uri.parse('$baseUrl/auth/me');
@@ -262,5 +263,34 @@ static Future<bool> login(String usuario, String contrasena) async {
     }
   }
 
+  // Petición para solicitar el envío del código de 6 dígitos al correo
+  static Future<bool> solicitarCodigoVerificacion(String email) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/solicitar-codigo'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email}),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      print('❌ Error al solicitar código: $e');
+      return false;
+    }
+  }
+
+  // Petición para comprobar si el código que puso el usuario es válido
+  static Future<bool> verificarCodigo(String email, String codigo) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/verificar-codigo'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email, 'codigo': codigo}),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      print('❌ Error al verificar código: $e');
+      return false;
+    }
+  }
 }
 //
