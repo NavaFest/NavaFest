@@ -14,8 +14,12 @@ class FiestasMapaView extends StatefulWidget {
   /// Todos los municipios (GET /municipios/).
   final List<MunicipioItem> municipios;
 
-  /// Fiestas que se celebran el día seleccionado.
+  /// Fiestas que se celebran el día seleccionado (con asistentes de ese día).
   final List<FiestaItem> fiestas;
+
+  /// Todas las fiestas, de cualquier fecha (solo para mostrar sus fechas en
+  /// los municipios que no tienen fiesta el día seleccionado).
+  final List<FiestaItem> todasLasFiestas;
 
   /// Día seleccionado en la pantalla principal.
   final DateTime dia;
@@ -26,6 +30,7 @@ class FiestasMapaView extends StatefulWidget {
     super.key,
     required this.municipios,
     required this.fiestas,
+    required this.todasLasFiestas,
     required this.dia,
     required this.onChanged,
   });
@@ -68,15 +73,25 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
 
   @override
   Widget build(BuildContext context) {
-    // idMunicipio -> fiesta de ese día (una fiesta por municipio)
-    final fiestaPorMunicipio = <int, FiestaItem>{
-      for (final f in widget.fiestas) f.idMunicipio: f,
-    };
-
     // Solo municipios con coordenadas válidas
     final conCoordenadas = widget.municipios
         .where((m) => m.latitud != 0.0 || m.longitud != 0.0)
         .toList();
+
+    // Fiesta del día de cada municipio (idMunicipio -> fiesta). Se cruza por id
+    // y, si el id no coincide, por nombre del municipio (sin tildes/mayúsculas).
+    final delDiaPorId = <int, FiestaItem>{};
+    final delDiaPorNombre = <String, FiestaItem>{};
+    for (final f in widget.fiestas) {
+      delDiaPorId[f.idMunicipio] = f;
+      delDiaPorNombre[_normalizar(f.nombreMunicipio)] = f;
+    }
+    final fiestaPorMunicipio = <int, FiestaItem>{};
+    for (final m in conCoordenadas) {
+      final f = delDiaPorId[m.idMunicipio] ??
+          delDiaPorNombre[_normalizar(m.nombreMunicipio)];
+      if (f != null) fiestaPorMunicipio[m.idMunicipio] = f;
+    }
 
     bool tieneFiesta(MunicipioItem m) =>
         fiestaPorMunicipio.containsKey(m.idMunicipio);
@@ -98,6 +113,20 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
     }
     final fiestaSeleccionada =
         seleccionado == null ? null : fiestaPorMunicipio[seleccionado.idMunicipio];
+
+    // Municipio gris: buscamos sus fiestas en otras fechas
+    List<FiestaItem> fiestasDeOtrasFechas = const [];
+    if (seleccionado != null && fiestaSeleccionada == null) {
+      final nombre = _normalizar(seleccionado.nombreMunicipio);
+      final id = seleccionado.idMunicipio;
+      fiestasDeOtrasFechas = widget.todasLasFiestas
+          .where(
+            (f) =>
+                (f.idMunicipio != 0 && f.idMunicipio == id) ||
+                _normalizar(f.nombreMunicipio) == nombre,
+          )
+          .toList();
+    }
 
     return Stack(
       children: [
@@ -220,6 +249,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                   : _MunicipioSinFiestaCard(
                       nombre: seleccionado.nombreMunicipio,
                       dia: widget.dia,
+                      fiestas: fiestasDeOtrasFechas,
                     ),
             ),
           ),
@@ -229,11 +259,17 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
 }
 
 /// Tarjeta sencilla para un municipio sin fiesta el día seleccionado.
+/// Si tiene fiestas en otras fechas, las indica debajo.
 class _MunicipioSinFiestaCard extends StatelessWidget {
   final String nombre;
   final DateTime dia;
+  final List<FiestaItem> fiestas;
 
-  const _MunicipioSinFiestaCard({required this.nombre, required this.dia});
+  const _MunicipioSinFiestaCard({
+    required this.nombre,
+    required this.dia,
+    required this.fiestas,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +310,9 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Sin fiestas el $fecha',
+                    fiestas.isEmpty
+                        ? 'Sin fiestas registradas'
+                        : 'Sin fiestas el $fecha',
                     style: TextStyle(
                       fontSize: 13,
                       fontStyle: FontStyle.italic,
@@ -284,6 +322,26 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
                 ),
               ],
             ),
+            // Sus fiestas en otras fechas
+            for (final f in fiestas) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.event, size: 16, color: Color(0xFFE51400)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${f.nombreFiesta}: ${f.rangoFechasFormateado}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.grey.shade800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

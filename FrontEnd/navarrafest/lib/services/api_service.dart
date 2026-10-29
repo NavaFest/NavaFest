@@ -284,5 +284,29 @@ class ApiService {
       return null;
     }
   }
+
+  // OBTENER TODAS LAS FIESTAS SIN FILTRAR (GET /fiestas/todas, CON TOKEN)
+  static Future<List<dynamic>?> obtenerTodasLasFiestas() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/fiestas/todas'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (Sesion.token != null && Sesion.token!.isNotEmpty)
+            'Authorization': 'Bearer ${Sesion.token}',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        return jsonDecode(utf8.decode(response.bodyBytes));
+      }
+
+      print('❌ Error al obtener todas las fiestas: ${response.statusCode}');
+      return null;
+    } catch (e) {
+      print('❌ Error de conexión al obtener todas las fiestas: $e');
+      return null;
+    }
+  }
 }
 //

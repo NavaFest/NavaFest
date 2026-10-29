@@ -29,6 +29,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
 
   List<FiestaItem> _fiestasReales = []; // fiestas del día seleccionado
   List<MunicipioItem> _municipios = []; // todos los municipios (para el mapa)
+  List<FiestaItem> _todasLasFiestas = []; // fiestas de cualquier fecha (mapa)
   bool _errorMunicipios = false;
   bool _cargando = false;
   String? _error;
@@ -40,6 +41,19 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     initializeDateFormatting('es_ES', null);
     _cargarFiestasPorFecha(_fechaSeleccionada);
     _cargarMunicipios(); // no depende de la fecha: se carga una sola vez
+    _cargarTodasLasFiestas();
+  }
+
+  // Todas las fiestas (sin filtrar por fecha): solo se usan para mostrar, en un
+  // municipio sin fiesta el día elegido, cuándo son sus fiestas.
+  Future<void> _cargarTodasLasFiestas() async {
+    final datos = await ApiService.obtenerTodasLasFiestas();
+    if (!mounted || datos == null) return;
+    setState(() {
+      _todasLasFiestas = datos
+          .map<FiestaItem>((j) => FiestaItem.fromJson(j))
+          .toList();
+    });
   }
 
   Future<void> _cargarMunicipios() async {
@@ -156,6 +170,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         FiestasMapaView(
           municipios: _municipios,
           fiestas: _fiestasReales, // solo las del día seleccionado
+          todasLasFiestas: _todasLasFiestas,
           dia: _fechaSeleccionada,
           onChanged: _refrescar,
         ),
