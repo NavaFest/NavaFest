@@ -11,19 +11,10 @@ import 'municipio_item.dart';
 /// - Rojo: tienen fiesta en el día seleccionado (tarjeta con botón "Voy a ir").
 /// - Gris: no tienen fiesta ese día (tarjeta sencilla, sin botón).
 class FiestasMapaView extends StatefulWidget {
-  /// Todos los municipios (GET /municipios/).
   final List<MunicipioItem> municipios;
-
-  /// Fiestas que se celebran el día seleccionado (con asistentes de ese día).
   final List<FiestaItem> fiestas;
-
-  /// Todas las fiestas, de cualquier fecha (solo para mostrar sus fechas en
-  /// los municipios que no tienen fiesta el día seleccionado).
   final List<FiestaItem> todasLasFiestas;
-
-  /// Día seleccionado en la pantalla principal.
   final DateTime dia;
-
   final VoidCallback onChanged;
 
   const FiestasMapaView({
@@ -44,12 +35,8 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
   static const Color _rojo = Color(0xFFE51400);
 
   final MapController _mapController = MapController();
-
-  // Guardamos el id del municipio (no la fiesta): así, al cambiar de fecha,
-  // la tarjeta se actualiza sola (pasa de fiesta a "sin fiestas" o al revés).
   int? _seleccionadoId;
 
-  // Para buscar sin importar mayúsculas ni tildes ("Baranain" encuentra "Barañain")
   static String _normalizar(String texto) {
     const origen = 'áàäâéèëêíìïîóòöôúùüûñ';
     const destino = 'aaaaeeeeiiiioooouuuun';
@@ -73,13 +60,10 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
 
   @override
   Widget build(BuildContext context) {
-    // Solo municipios con coordenadas válidas
     final conCoordenadas = widget.municipios
         .where((m) => m.latitud != 0.0 || m.longitud != 0.0)
         .toList();
 
-    // Fiesta del día de cada municipio (idMunicipio -> fiesta). Se cruza por id
-    // y, si el id no coincide, por nombre del municipio (sin tildes/mayúsculas).
     final delDiaPorId = <int, FiestaItem>{};
     final delDiaPorNombre = <String, FiestaItem>{};
     for (final f in widget.fiestas) {
@@ -96,7 +80,6 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
     bool tieneFiesta(MunicipioItem m) =>
         fiestaPorMunicipio.containsKey(m.idMunicipio);
 
-    // Primero los grises y al final los rojos, para que los rojos queden encima
     final ordenados = [...conCoordenadas]
       ..sort((a, b) {
         final pa = tieneFiesta(a) ? 1 : 0;
@@ -114,7 +97,6 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
     final fiestaSeleccionada =
         seleccionado == null ? null : fiestaPorMunicipio[seleccionado.idMunicipio];
 
-    // Municipio gris: buscamos sus fiestas en otras fechas
     List<FiestaItem> fiestasDeOtrasFechas = const [];
     if (seleccionado != null && fiestaSeleccionada == null) {
       final nombre = _normalizar(seleccionado.nombreMunicipio);
@@ -137,7 +119,6 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
             initialZoom: 8.5,
             minZoom: 7,
             maxZoom: 17,
-            // Todos los gestos menos la rotación (el norte siempre arriba)
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
@@ -149,7 +130,6 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           children: [
             TileLayer(
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              // Debe coincidir con tu applicationId (android/app/build.gradle)
               userAgentPackageName: 'com.example.navarrafest',
             ),
             MarkerLayer(
@@ -164,7 +144,6 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                   point: LatLng(m.latitud, m.longitud),
                   width: 44,
                   height: 44,
-                  // La punta del pin queda justo sobre la coordenada
                   alignment: Alignment.topCenter,
                   child: GestureDetector(
                     onTap: () => _seleccionar(m),
@@ -180,8 +159,6 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
             ),
           ],
         ),
-
-        // Buscador: todos los municipios de Navarra
         Positioned(
           top: 12,
           left: 12,
@@ -226,8 +203,6 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
             },
           ),
         ),
-
-        // Tarjeta del municipio seleccionado
         if (seleccionado != null)
           Positioned(
             left: 12,
@@ -235,7 +210,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
             bottom: 12,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: () {}, // evita que un toque en la tarjeta la cierre
+              onTap: () {},
               child: fiestaSeleccionada != null
                   ? FiestaCard(
                       fiesta: fiestaSeleccionada,
@@ -258,8 +233,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
   }
 }
 
-/// Tarjeta sencilla para un municipio sin fiesta el día seleccionado.
-/// Si tiene fiestas en otras fechas, las indica debajo.
+/// Tarjeta para un municipio sin fiesta el día seleccionado
 class _MunicipioSinFiestaCard extends StatelessWidget {
   final String nombre;
   final DateTime dia;
@@ -273,7 +247,9 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Formateamos la fecha seleccionada en formato dd/MM/yyyy
     final fecha = DateFormat('dd/MM/yyyy').format(dia);
+
     return Card(
       elevation: 2,
       margin: EdgeInsets.zero,
@@ -287,6 +263,7 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Nombre del municipio
             Row(
               children: [
                 Icon(Icons.location_on, size: 18, color: Colors.grey.shade600),
@@ -304,43 +281,71 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
+
+            // Texto: "Sin fiestas el dd/MM/yyyy"
             Row(
               children: [
                 const Icon(Icons.event_busy, size: 16, color: Colors.grey),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    fiestas.isEmpty
-                        ? 'Sin fiestas registradas'
-                        : 'Sin fiestas el $fecha',
+                    'Sin fiestas el $fecha',
                     style: TextStyle(
                       fontSize: 13,
                       fontStyle: FontStyle.italic,
+                      fontWeight: FontWeight.w600,
                       color: Colors.grey.shade700,
                     ),
                   ),
                 ),
               ],
             ),
-            // Sus fiestas en otras fechas
-            for (final f in fiestas) ...[
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Icon(Icons.event, size: 16, color: Color(0xFFE51400)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      '${f.nombreFiesta}: ${f.rangoFechasFormateado}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.grey.shade800,
-                      ),
-                    ),
+            const SizedBox(height: 10),
+
+            // Sección con la información de las fechas de sus fiestas
+            if (fiestas.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4.0),
+                child: Text(
+                  'No hay fiestas registradas en todo el año para este municipio.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade600,
+                    fontStyle: FontStyle.italic,
                   ),
-                ],
+                ),
+              )
+            else ...[
+              const Text(
+                'Sus fiestas son:',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF111111),
+                ),
               ),
+              const SizedBox(height: 6),
+              for (final f in fiestas) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.event, size: 16, color: Color(0xFFE51400)),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${f.nombreFiesta}: ${f.rangoFechasFormateado}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.grey.shade800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ],
         ),
