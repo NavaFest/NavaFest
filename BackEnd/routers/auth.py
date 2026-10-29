@@ -1,7 +1,8 @@
 import os
 import time
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, status
 import bcrypt
+import requests
 from sqlalchemy import or_
 from jose import jwt
 from database import SessionLocal
@@ -10,9 +11,101 @@ from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUp
 from models import ahora  
 from seguridad import get_usuario_actual  
 
+import random
+from pydantic import BaseModel, EmailStr
+
+
+
 router = APIRouter(prefix="/auth", tags=["auth"]) #--> Ruta auth
 
 SECRET_KEY = os.getenv("SECRET_KEY")  # clave secreta Tokens
+
+
+# Configurar la API Key
+BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+SENDER_EMAIL = os.getenv("MAIL_USERNAME")
+
+# Diccionario en memoria para almacenar provisionalmente los códigos {"correo@ejemplo.com": "123456"}
+codigos_verificacion = {}
+
+# Estructura de las peticiones
+class EmailRequest(BaseModel):
+    email: EmailStr
+
+class CodigoVerificationRequest(BaseModel):
+    email: EmailStr
+    codigo: str
+
+
+
+# ENDPOINT 1: POST /auth/solicitar-codigo -> Envia el código de 6 dígitos por email
+@router.post("/solicitar-codigo")
+async def solicitar_codigo(datos: EmailRequest):
+    # 1. Generar código de 6 dígitos
+    codigo_aleatorio = str(random.randint(100000, 999999))
+    codigos_verificacion[datos.email] = codigo_aleatorio
+
+    # 2. Configurar la petición HTTP para la API de Brevo
+    url = "https://api.brevo.com/v3/smtp/email"
+    headers = {
+        "accept": "application/json",
+        "api-key": BREVO_API_KEY,
+        "content-type": "application/json"
+    }
+    
+    payload = {
+        "sender": {
+            "name": "NavaFest",
+            "email": SENDER_EMAIL
+        },
+        "to": [
+            {
+                "email": datos.email
+            }
+        ],
+        "subject": "Código de Verificación - NavaFest",
+        "htmlContent": f"""
+            <div style="font-family: Arial, sans-serif; padding: 20px;">
+                <h2>¡Bienvenido a NavaFest! 🎉</h2>
+                <p>Tu código de verificación para completar el registro es:</p>
+                <h1 style="color: #4F46E5; letter-spacing: 5px;">{codigo_aleatorio}</h1>
+                <p>Si no has solicitado este código, puedes ignorar este mensaje.</p>
+            </div>
+        """
+    }
+
+    try:
+        response = requests.post(url, json=payload, headers=headers)
+        if response.status_code in [200, 201]:
+            return {"message": "Código enviado con éxito"}
+        else:
+            raise Exception(response.text)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error al enviar el correo con Brevo: {str(e)}"
+        )
+
+# ENDPOINT 2: POST /auth/verificar-codigo -> Comprueba el código tecleado por el usuario
+@router.post("/verificar-codigo")
+def verificar_codigo(datos: CodigoVerificationRequest):
+    codigo_guardado = codigos_verificacion.get(datos.email)
+
+    if not codigo_guardado:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se ha solicitado ningún código para este correo o ha expirado."
+        )
+
+    if codigo_guardado != datos.codigo.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El código de verificación es incorrecto."
+        )
+
+    # Si coincide, se elimina de la memoria
+    del codigos_verificacion[datos.email]
+    return {"mensaje": "Correo verificado correctamente."}
 
 
 @router.post("/registro", response_model=UsuarioOut)  # POST /auth/registro

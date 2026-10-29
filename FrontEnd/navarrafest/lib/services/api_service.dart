@@ -282,6 +282,33 @@ class ApiService {
     } catch (e) {
       print('❌ Error de conexión al obtener municipios: $e');
       return null;
+  // Petición para solicitar el envío del código de 6 dígitos al correo
+  static Future<bool> solicitarCodigoVerificacion(String email) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/solicitar-codigo'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email}),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      print('❌ Error al solicitar código: $e');
+      return false;
+    }
+  }
+
+  // Petición para comprobar si el código que puso el usuario es válido
+  static Future<bool> verificarCodigo(String email, String codigo) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/verificar-codigo'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email, 'codigo': codigo}),
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      print('❌ Error al verificar código: $e');
+      return false;
     }
   }
 }
