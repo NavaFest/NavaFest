@@ -263,6 +263,25 @@ class ApiService {
     }
   }
 
+  // OBTENER TODOS LOS MUNICIPIOS (GET /municipios/, CON TOKEN)
+  static Future<List<dynamic>?> obtenerMunicipios() async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl/municipios/'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (Sesion.token != null && Sesion.token!.isNotEmpty)
+            'Authorization': 'Bearer ${Sesion.token}',
+        },
+      );
+      if (response.statusCode == 200) {
+        return jsonDecode(utf8.decode(response.bodyBytes));
+      }
+      print('❌ Error al obtener municipios: ${response.statusCode}');
+      return null;
+    } catch (e) {
+      print('❌ Error de conexión al obtener municipios: $e');
+      return null;
   // Petición para solicitar el envío del código de 6 dígitos al correo
   static Future<bool> solicitarCodigoVerificacion(String email) async {
     try {

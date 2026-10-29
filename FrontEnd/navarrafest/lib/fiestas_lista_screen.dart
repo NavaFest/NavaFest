@@ -13,6 +13,7 @@ import 'fiestas_mapa_screen.dart';
 
 import 'fiesta_item.dart';
 import 'fiesta_card.dart';
+import 'municipio_item.dart';
 
 class ListaFiestasScreen extends StatefulWidget {
   const ListaFiestasScreen({super.key});
@@ -22,11 +23,13 @@ class ListaFiestasScreen extends StatefulWidget {
 }
 
 class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
-  DateTime _fechaSeleccionada = DateTime(2027, 5, 1);
+  DateTime _fechaSeleccionada = DateTime.now();
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
-  List<FiestaItem> _fiestasReales = [];
+  List<FiestaItem> _fiestasReales = []; // fiestas del día seleccionado
+  List<MunicipioItem> _municipios = []; // todos los municipios (para el mapa)
+  bool _errorMunicipios = false;
   bool _cargando = false;
   String? _error;
   bool _vistaMapa = false; // false = lista, true = mapa
@@ -36,6 +39,28 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     super.initState();
     initializeDateFormatting('es_ES', null);
     _cargarFiestasPorFecha(_fechaSeleccionada);
+    _cargarMunicipios(); // no depende de la fecha: se carga una sola vez
+  }
+
+  Future<void> _cargarMunicipios() async {
+    final datos = await ApiService.obtenerMunicipios();
+    if (!mounted) return;
+    setState(() {
+      if (datos == null) {
+        _errorMunicipios = true;
+      } else {
+        _errorMunicipios = false;
+        _municipios = datos
+            .map<MunicipioItem>((j) => MunicipioItem.fromJson(j))
+            .toList();
+      }
+    });
+  }
+
+  // Botón "Reintentar" del aviso de error del mapa
+  void _reintentar() {
+    if (_error != null) _cargarFiestasPorFecha(_fechaSeleccionada);
+    if (_errorMunicipios) _cargarMunicipios();
   }
 
   Future<void> _cargarFiestasPorFecha(DateTime fecha) async {
@@ -117,6 +142,62 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
   // Redibuja la pantalla cuando cambia una fiesta (p. ej. al pulsar "Voy a ir")
   void _refrescar() {
     if (mounted) setState(() {});
+  }
+
+  // El mapa se queda siempre en pantalla (también mientras carga) para no
+  // perder el zoom y la posición al cambiar de fecha.
+  Widget _construirMapa() {
+    final mensajeError =
+        _error ??
+        (_errorMunicipios ? 'No se pudieron cargar los municipios' : null);
+
+    return Stack(
+      children: [
+        FiestasMapaView(
+          municipios: _municipios,
+          fiestas: _fiestasReales, // solo las del día seleccionado
+          dia: _fechaSeleccionada,
+          onChanged: _refrescar,
+        ),
+        if (_cargando)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(color: Color(0xFFE51400)),
+          ),
+        if (mensajeError != null)
+          Positioned(
+            top: 68,
+            left: 12,
+            right: 12,
+            child: Material(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 10, top: 2, bottom: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        mensajeError,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _reintentar,
+                      child: const Text('Reintentar'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _seleccionarFecha(BuildContext context) async {
@@ -244,7 +325,9 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
             ),
           ),
           Expanded(
-            child: _cargando
+            child: _vistaMapa
+                ? _construirMapa()
+                : _cargando
                 ? const Center(
                     child: CircularProgressIndicator(color: Color(0xFFE51400)),
                   )
@@ -267,12 +350,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                         fontStyle: FontStyle.italic,
                       ),
                     ),
-                  )
-                : _vistaMapa
-                ? FiestasMapaView(
-                    fiestas: _fiestasReales,
-                    dia: _fechaSeleccionada,
-                    onChanged: _refrescar,
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.symmetric(
