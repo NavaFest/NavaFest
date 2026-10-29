@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
+
+import 'dart:convert';
+
 import 'package:navarrafest/services/api_service.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -28,6 +33,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
+  // MODAL MODERNO CON 6 BLOQUES INDEPENDIENTES
   void _mostrarDialogoCodigoVerificacion(
     String email,
     String usuario,
@@ -38,138 +44,312 @@ class _RegisterScreenState extends State<RegisterScreen> {
     String sexo,
     String fechaNacimiento,
   ) {
-    final TextEditingController codigoController = TextEditingController();
-    bool verificando = false;
+    final List<TextEditingController> controllers = List.generate(
+      6,
+      (index) => TextEditingController(),
+    );
+    final List<FocusNode> focusNodes = List.generate(6, (index) => FocusNode());
 
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) {
+      builder: (BuildContext context) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
+          builder: (context, setState) {
+            void _onTextChanged(String value, int index) {
+              if (value.isNotEmpty && index < 5) {
+                focusNodes[index + 1].requestFocus();
+              } else if (value.isEmpty && index > 0) {
+                focusNodes[index - 1].requestFocus();
+              }
+            }
+
             return AlertDialog(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(20),
               ),
-              title: const Text('Verificación de Correo'),
+              titlePadding: const EdgeInsets.only(top: 24, left: 24, right: 24),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 16,
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+
+              title: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.mark_email_read_rounded,
+                      color: Color(0xFFC62828),
+                      size: 36,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    "Verificación de Correo",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                ],
+              ),
+
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Hemos enviado un código de 6 dígitos a:\n$email',
+                    "Hemos enviado un código de 6 dígitos a:",
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14),
+                    style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                   ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: codigoController,
-                    keyboardType: TextInputType.number,
-                    maxLength: 6,
+                  const SizedBox(height: 6),
+                  Text(
+                    email,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      fontSize: 20,
-                      letterSpacing: 4,
+                      fontSize: 14,
                       fontWeight: FontWeight.bold,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Código de 6 dígitos',
-                      border: OutlineInputBorder(),
+                      color: Colors.black87,
                     ),
                   ),
-                  if (verificando) ...[
-                    const SizedBox(height: 12),
-                    const CircularProgressIndicator(color: Colors.red),
-                  ],
+                  const SizedBox(height: 24),
+
+                  // Fila con los 6 bloques independientes separados por un espacio fijo
+                  // Fila con los 6 bloques independientes mejorados con navegación por flechas y borrado inteligente
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(6, (index) {
+                      return Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 4),
+                        width: 42,
+                        height: 52,
+                        child: KeyboardListener(
+                          focusNode: FocusNode(), // Nodo auxiliar para escuchar teclas físicas/especiales
+                          onKeyEvent: (KeyEvent event) {
+                            // Detectar cuando se pulsa una tecla (KeyDownEvent)
+                            if (event is KeyDownEvent) {
+                              // Si pulsa FLECHA IZQUIERDA y no estamos en la primera celda
+                              if (event.logicalKey ==
+                                      LogicalKeyboardKey.arrowLeft &&
+                                  index > 0) {
+                                focusNodes[index - 1].requestFocus();
+                              }
+                              // Si pulsa FLECHA DERECHA y no estamos en la última celda
+                              else if (event.logicalKey ==
+                                      LogicalKeyboardKey.arrowRight &&
+                                  index < 5) {
+                                focusNodes[index + 1].requestFocus();
+                              }
+                              // Si pulsa BACKSPACE (Borrar) en una celda vacía, retrocede al anterior
+                              else if (event.logicalKey ==
+                                      LogicalKeyboardKey.backspace &&
+                                  controllers[index].text.isEmpty &&
+                                  index > 0) {
+                                focusNodes[index - 1].requestFocus();
+                                // Opcional: limpiar también la celda anterior al retroceder
+                                controllers[index - 1].clear();
+                              }
+                            }
+                          },
+                          child: TextField(
+                            controller: controllers[index],
+                            focusNode: focusNodes[index],
+                            keyboardType: TextInputType.number,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            textAlign: TextAlign.center,
+                            maxLength: 1,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            decoration: InputDecoration(
+                              counterText: "",
+                              filled: true,
+                              fillColor: Colors.grey[100],
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFC62828),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                            onChanged: (value) {
+                              // Salto automático al escribir un número
+                              if (value.isNotEmpty && index < 5) {
+                                focusNodes[index + 1].requestFocus();
+                              }
+                            },
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
                 ],
               ),
+
               actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text(
-                    'Cancelar',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.shade800,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: verificando
-                      ? null
-                      : () async {
-                          final codigo = codigoController.text.trim();
-                          if (codigo.length != 6) {
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: Text(
+                          "Cancelar",
+                          style: TextStyle(
+                            color: Colors.grey[700],
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () async {
+                          // Unimos los 6 dígitos introducidos
+                          String codigoIngresado = controllers
+                              .map((c) => c.text)
+                              .join();
+
+                          if (codigoIngresado.length < 6) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
-                                  'Introduce los 6 dígitos del código',
+                                  'Por favor, introduce los 6 dígitos completos.',
                                 ),
+                                backgroundColor: Colors.orange,
                               ),
                             );
                             return;
                           }
 
-                          setDialogState(() => verificando = true);
+                          try {
+                            // 1. Validar código con el backend (/auth/verificar-codigo)
+                            final respuestaVerificacion = await http.post(
+                              Uri.parse(
+                                'https://navafest.onrender.com/auth/verificar-codigo',
+                              ),
+                              headers: {'Content-Type': 'application/json'},
+                              body: jsonEncode({
+                                'email': email,
+                                'codigo': codigoIngresado,
+                              }),
+                            );
 
-                          final codigoValido = await ApiService.verificarCodigo(
-                            email,
-                            codigo,
-                          );
+                            if (respuestaVerificacion.statusCode == 200) {
+                              Navigator.of(context).pop(); // Cierra el diálogo
 
-                          if (!context.mounted) return;
+                              // 2. Registrar usuario en la base de datos (/auth/registro)
+                              final respuestaRegistro = await http.post(
+                                Uri.parse(
+                                  'https://navafest.onrender.com/auth/registro',
+                                ),
+                                headers: {'Content-Type': 'application/json'},
+                                body: jsonEncode({
+                                  'nombre_usuario': usuario,
+                                  'email': email,
+                                  'contrasena': contrasena,
+                                  'nombre': nombre,
+                                  'apellido1': apellido1,
+                                  'apellido2': apellido2.isNotEmpty
+                                      ? apellido2
+                                      : null,
+                                  'sexo': sexo,
+                                  'fecha_nacimiento': fechaNacimiento,
+                                }),
+                              );
 
-                          if (codigoValido) {
-                            final exitoRegistro =
-                                await ApiService.registrarUsuario(
-                                  usuario,
-                                  email,
-                                  contrasena,
-                                  nombre,
-                                  apellido1,
-                                  apellido2,
-                                  sexo,
-                                  fechaNacimiento,
-                                );
-
-                            if (context.mounted) {
-                              Navigator.pop(dialogContext);
-                              if (exitoRegistro) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text(
-                                      '¡Cuenta verificada y creada con éxito!',
+                              if (respuestaRegistro.statusCode == 200 ||
+                                  respuestaRegistro.statusCode == 201) {
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        '¡Cuenta creada y verificada con éxito! 🎉',
+                                      ),
+                                      backgroundColor: Colors.green,
                                     ),
-                                    backgroundColor: Colors.green,
-                                  ),
-                                );
-                                Navigator.pop(context);
+                                  );
+                                  Navigator.pop(
+                                    context,
+                                  ); // Vuelve atrás / Login
+                                }
                               } else {
+                                final errorData = jsonDecode(
+                                  respuestaRegistro.body,
+                                );
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        errorData['detail'] ??
+                                            'Error al registrar el usuario.',
+                                      ),
+                                      backgroundColor: Colors.red,
+                                    ),
+                                  );
+                                }
+                              }
+                            } else {
+                              if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text(
-                                      'Error al registrar usuario en la BBDD.',
+                                      'El código de verificación es incorrecto.',
                                     ),
                                     backgroundColor: Colors.red,
                                   ),
                                 );
                               }
                             }
-                          } else {
-                            setDialogState(() => verificando = false);
-                            if (context.mounted) {
+                          } catch (e) {
+                            if (mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Código incorrecto o expirado.',
-                                  ),
+                                SnackBar(
+                                  content: Text('Error de conexión: $e'),
                                   backgroundColor: Colors.red,
                                 ),
                               );
                             }
                           }
                         },
-                  child: const Text('Verificar y Registrar'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFFC62828),
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        child: const Text(
+                          "Verificar",
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             );
@@ -419,9 +599,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   // Botón Confirmar Registro
                   ElevatedButton(
                     onPressed: _cargando
-                        ? null // Deshabilita el botón si está enviando el correo
+                        ? null
                         : () async {
-                            // 1. Recoger los datos de los campos
                             final nombre = _firstNameController.text.trim();
                             final apellido1 = _firstLastNameController.text
                                 .trim();
@@ -433,7 +612,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             final confirmarContrasena =
                                 _confirmPasswordController.text.trim();
 
-                            // 2. Validar campos obligatorios
                             if (nombre.isEmpty ||
                                 apellido1.isEmpty ||
                                 email.isEmpty ||
@@ -452,7 +630,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               return;
                             }
 
-                            // Comprobar que las contraseñas coinciden
                             if (contrasena != confirmarContrasena) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
@@ -465,29 +642,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               return;
                             }
 
-                            // Activar la animación de carga en el botón
                             setState(() {
                               _cargando = true;
                             });
 
-                            // 3. Formatear la fecha para Python (AAAA-MM-DD)
                             final fechaPython =
                                 '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}';
 
-                            // 4. Solicitar el envío del código de 6 dígitos al correo
                             final envioExitoso =
                                 await ApiService.solicitarCodigoVerificacion(
                                   email,
                                 );
 
-                            // Desactivar la animación de carga al recibir respuesta
                             if (mounted) {
                               setState(() {
                                 _cargando = false;
                               });
                             }
 
-                            // 5. Si el correo se envió con éxito, abrimos el diálogo de verificación
                             if (envioExitoso && mounted) {
                               _mostrarDialogoCodigoVerificacion(
                                 email,
