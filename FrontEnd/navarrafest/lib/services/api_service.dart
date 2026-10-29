@@ -282,6 +282,8 @@ class ApiService {
     } catch (e) {
       print('❌ Error de conexión al obtener municipios: $e');
       return null;
+      }
+    }
   // Petición para solicitar el envío del código de 6 dígitos al correo
   static Future<bool> solicitarCodigoVerificacion(String email) async {
     try {
