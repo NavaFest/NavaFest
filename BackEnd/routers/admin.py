@@ -27,13 +27,13 @@ def listar_usuarios(admin: Usuario = Depends(get_admin_actual)):
 def crear_usuario(datos: AdminUsuarioCreate, admin: Usuario = Depends(get_admin_actual)):
     db = SessionLocal()
     try:
-        # Comprobaciones de datos no repetidos
+        # 1. Email y nombre de usuario no repetidos (igual que en el registro)
         if db.query(Usuario).filter(Usuario.email == datos.email).first():
             raise HTTPException(status_code=400, detail="Email ya registrado")
         if db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first():
             raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
 
-        #Encriptar contraseña y guardar
+        # 2. Encriptar la contraseña y guardar
         hash_bytes = bcrypt.hashpw(datos.contrasena.encode("utf-8"), bcrypt.gensalt())
         nuevo = Usuario(
             nombre_usuario=datos.nombre_usuario,
@@ -58,22 +58,23 @@ def crear_usuario(datos: AdminUsuarioCreate, admin: Usuario = Depends(get_admin_
 def editar_usuario(id_usuario: int, datos: UsuarioUpdate, admin: Usuario = Depends(get_admin_actual)):
     db = SessionLocal()
     try:
-        usuario = db.query(Usuario).filter(Usuario.id_usuario == id_usuario).first() #usuario
+        usuario = db.query(Usuario).filter(Usuario.id_usuario == id_usuario).first()
         if usuario is None:
             raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
-        #comprobacion datos no repetidos
+        # email: si cambia, que no lo tenga OTRO usuario
         if datos.email is not None and datos.email != usuario.email:
             if db.query(Usuario).filter(Usuario.email == datos.email).first():
                 raise HTTPException(status_code=400, detail="Email ya registrado")
             usuario.email = datos.email
-            
+
+        # nombre de usuario: lo mismo
         if datos.nombre_usuario is not None and datos.nombre_usuario != usuario.nombre_usuario:
             if db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first():
                 raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
             usuario.nombre_usuario = datos.nombre_usuario
 
-        #modificacion opcional
+        # el resto: solo se cambia lo que venga
         if datos.sexo is not None:
             usuario.sexo = datos.sexo
         if datos.nombre is not None:
@@ -92,11 +93,13 @@ def editar_usuario(id_usuario: int, datos: UsuarioUpdate, admin: Usuario = Depen
         db.close()
 
 
-@router.put("/usuarios/{id_usuario}/rol", response_model=AdminUsuarioOut)  # PUT /admin/usuarios/5/rol  hacer admin o qutiar rol de administrador
+@router.put("/usuarios/{id_usuario}/rol", response_model=AdminUsuarioOut)  # PUT /admin/usuarios/5/rol  hacer admin o quitar admin
 def cambiar_rol(id_usuario: int, datos: CambioRol, admin: Usuario = Depends(get_admin_actual)):
     db = SessionLocal()
     try:
-        if id_usuario == admin.id_usuario: #no puede cambiar un admin a si mismo
+        # Regla: un admin no puede cambiarse el rol a si mismo (asi nunca se queda fuera por error,
+        # y como el que lo hace siempre sigue siendo admin, nunca se queda el sistema sin admins)
+        if id_usuario == admin.id_usuario:
             raise HTTPException(status_code=400, detail="No puedes cambiar tu propio rol")
 
         usuario = db.query(Usuario).filter(Usuario.id_usuario == id_usuario).first()
@@ -111,11 +114,11 @@ def cambiar_rol(id_usuario: int, datos: CambioRol, admin: Usuario = Depends(get_
         db.close()
 
 
-@router.delete("/usuarios/{id_usuario}")  # DELETE /admin/usuarios/5  eliminar usuario
+@router.delete("/usuarios/{id_usuario}")  # DELETE /admin/usuarios/5  eliminar un usuario
 def eliminar_usuario(id_usuario: int, admin: Usuario = Depends(get_admin_actual)):
     db = SessionLocal()
     try:
-        #un admin no peudo borrarse asi mismo
+        # Regla: un admin no puede borrarse a si mismo desde aqui (misma razon que con el rol)
         if id_usuario == admin.id_usuario:
             raise HTTPException(status_code=400, detail="No puedes eliminar tu propia cuenta desde aqui")
 
@@ -123,8 +126,10 @@ def eliminar_usuario(id_usuario: int, admin: Usuario = Depends(get_admin_actual)
         if usuario is None:
             raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
-        #borrar asistencias y usuario
+        # cuantas asistencias tenia (para avisar de lo que se borra con el)
         asistencias = db.query(Asistencia).filter(Asistencia.id_usuario == id_usuario).count()
+
+        # DELETE directo: la base de datos borra sola sus asistencias (ON DELETE CASCADE)
         db.query(Usuario).filter(Usuario.id_usuario == id_usuario).delete()
         db.commit()
         return {"id_usuario": id_usuario, "eliminado": True, "asistencias_borradas": asistencias}

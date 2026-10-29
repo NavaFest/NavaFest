@@ -30,7 +30,7 @@ def get_usuario_actual(credenciales: HTTPAuthorizationCredentials = Depends(esqu
 
 
 def get_admin_actual(usuario: Usuario = Depends(get_usuario_actual)): #usar la funcion de obtneer usuario actual
-    #si el token es valido y usuario existe entocnes comprueba q es admin
+    #Si el token es valido y usuario existe entocnes comprueba q es Admin (por el rol guardado en la BBDD)
     if usuario.rol != "admin":
         raise HTTPException(status_code=403, detail="No tienes permisos de administrador")
     return usuario
