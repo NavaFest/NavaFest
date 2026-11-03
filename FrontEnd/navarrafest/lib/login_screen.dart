@@ -47,18 +47,23 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Icono superior con fondo rojo suave
                       Center(
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: Colors.red.shade50,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.festival_rounded, // Icono más acorde a la temática festiva
-                            size: 44,
-                            color: Colors.red.shade800,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            20,
+                          ), // Bordes ligeramente redondeados modernos
+                          child: Image.asset(
+                            'assets/icon/icon.png',
+                            width: 90,
+                            height: 90,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Icon(
+                                Icons.festival_rounded,
+                                size: 44,
+                                color: Colors.red.shade800,
+                              );
+                            },
                           ),
                         ),
                       ),
