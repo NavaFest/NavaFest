@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
+
 import 'admin_screen.dart';
 
 class AjustesScreen extends StatefulWidget {
-  final List<Map<String, dynamic>>? fiestasConfirmadas;
-  const AjustesScreen({super.key, this.fiestasConfirmadas});
+  final List<Map<String, dynamic>> fiestasConfirmadas;
+  const AjustesScreen({super.key, required this.fiestasConfirmadas});
 
   @override
   State<AjustesScreen> createState() => _AjustesScreenState();
 }
 
 class _AjustesScreenState extends State<AjustesScreen> {
-  List<Map<String, dynamic>> _misFiestas = [];
+  List _misFiestas = [];
   bool _cargando = true;
   bool _editandoPerfil = false;
 
@@ -611,7 +612,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // SECCIÓN DE CONTACTO (CON SÍMBOLO DE CORREO CLÁSICO)
+                // SECCIÓN DE CONTACTO
                 Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
@@ -665,7 +666,6 @@ class _AjustesScreenState extends State<AjustesScreen> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            // ÍCONO DE CORREO CAMBIADO AQUÍ
                             Icon(
                               Icons.mail_outline_rounded,
                               size: 18,
@@ -687,6 +687,40 @@ class _AjustesScreenState extends State<AjustesScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
+
+                // PANEL DE ADMINISTRACIÓN (SI ES ADMIN)
+                if (Sesion.rol == 'admin') ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.grey.shade800,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.admin_panel_settings_rounded,
+                        size: 18,
+                      ),
+                      label: const Text(
+                        'Panel de administración',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const AdminScreen()),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
 
                 // BOTÓN DE CERRAR SESIÓN ABAJO DEL TODO
                 SizedBox(
@@ -711,48 +745,6 @@ class _AjustesScreenState extends State<AjustesScreen> {
                     ),
                     onPressed: _cerrarSesion,
                   ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            if (Sesion.rol == 'admin') ...[
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey.shade800,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  icon: const Icon(Icons.admin_panel_settings),
-                  label: const Text(
-                    'Panel de administración',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const AdminScreen()),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // BOTONES INFERIORES
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red.shade800,
-                  side: BorderSide(color: Colors.red.shade800),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                icon: const Icon(Icons.key),
-                label: const Text(
-                  'Cambiar Contraseña',
-                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 20),
               ],
