@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
+import 'admin_screen.dart';
 
 class AjustesScreen extends StatefulWidget {
   final List<Map<String, String>>? fiestasConfirmadas;
@@ -37,6 +38,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
     final asistencias = await ApiService.obtenerMisAsistencias();
 
     if (perfil != null) {
+      Sesion.rol = perfil['rol'];
       setState(() {
         _nombreController.text = perfil['nombre'] ?? '';
         _apellidosController.text =
@@ -439,6 +441,29 @@ class _AjustesScreenState extends State<AjustesScreen> {
               ),
             ),
             const SizedBox(height: 16),
+
+            if (Sesion.rol == 'admin') ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.grey.shade800,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  icon: const Icon(Icons.admin_panel_settings),
+                  label: const Text(
+                    'Panel de administración',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AdminScreen()),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // BOTONES INFERIORES
             SizedBox(

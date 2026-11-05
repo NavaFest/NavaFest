@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class Sesion {
   static String? token;
+  static String? rol; 
 }
 
 class ApiService {
@@ -29,6 +30,9 @@ class ApiService {
         // Guardamos en la memoria permanente
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('token', token);
+
+        final perfil = await obtenerMiPerfil();
+        Sesion.rol = perfil?['rol'];
 
         print('✅ Login exitoso');
         return true;
@@ -234,6 +238,7 @@ class ApiService {
   // --- 4. CERRAR SESIÓN ---
   static Future<void> cerrarSesion() async {
     Sesion.token = null;
+    Sesion.rol = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
   }
