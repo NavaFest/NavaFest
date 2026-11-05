@@ -46,8 +46,9 @@ class UsuarioOut(BaseModel):  # lo que la API devuelve postLogin o postRegistro
     nombre: str 
     apellido1: str 
     apellido2: str
-    sexo: str 
+    sexo: str
     fecha_nacimiento:date
+    rol: str  
 
     class Config:
         from_attributes = True
@@ -69,17 +70,55 @@ class FiestaOut(BaseModel):  # Fiesta sus datos y  municipio
     fecha_inicio: date
     fecha_fin: date
     municipio: MunicipioOut
-    num_asistentes: int  # cuantos usuarios van (sale de models.Fiesta.num_asistentes)
+    num_asistentes: int  
 
     class Config:
         from_attributes = True
 
-class FiestaListaOut(FiestaOut):  # fiesta + contador + si voy yo
+class FiestaEditadaOut(FiestaOut): #asistencias borradas al editar
+    asistencias_borradas: int = 0
+
+class FiestaListaOut(FiestaOut): #numero asistentes fiest + usuario
     num_asistentes: int = 0
     asistire: bool = False
 
-class AsistenciaOut(BaseModel):  # un dia concreto al que voy (para el perfil)
+class FiestaCreate(BaseModel):  # lo que manda un admin para crear una fiesta
+    id_municipio: int
+    nombre_fiesta: str
+    fecha_inicio: date
+    fecha_fin: date
+
+class FiestaUpdate(BaseModel):  # lo que manda un admin para editar una fiesta
+    #opcional no hace falta actualizar todos los campos
+    id_municipio: Optional[int] = None
+    nombre_fiesta: Optional[str] = None
+    fecha_inicio: Optional[date] = None
+    fecha_fin: Optional[date] = None
+
+class AsistenciaOut(BaseModel):  # un dia concreto al que voy
     id_fiesta: int
     nombre_fiesta: str
     fecha_asistencia: date
     municipio: MunicipioOut
+
+class AdminUsuarioCreate(UsuarioCreate):  #admin usuario
+    rol: str = "usuario"
+
+
+class CambioRol(BaseModel):  # lo que manda un admin para cambiar el rol 
+    rol: str  
+
+
+class AdminUsuarioOut(BaseModel):  # lo que ve el admin de cada usuario
+    id_usuario: int
+    nombre_usuario: str
+    email: str
+    nombre: Optional[str] = None
+    apellido1: Optional[str] = None
+    apellido2: Optional[str] = None
+    sexo: Optional[str] = None
+    fecha_nacimiento: Optional[date] = None
+    rol: str
+
+    class Config:
+        from_attributes = True

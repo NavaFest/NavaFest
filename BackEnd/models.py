@@ -22,6 +22,7 @@ class Usuario(Base):
     apellido2 = Column(String, nullable=True)
     sexo = Column(String, nullable=True)
     fecha_nacimiento = Column(Date, nullable=True)
+    rol = Column(String, nullable=False, server_default="usuario")  # 'usuario' o 'admin'
     fecha_registro = Column(DateTime(timezone=True), nullable=False, default=ahora, server_default=AHORA_UTC)
     ultima_modificacion = Column(DateTime(timezone=True), nullable=False, default=ahora, server_default=AHORA_UTC)
 
@@ -56,7 +57,7 @@ class Fiesta(Base):
     asistencias = relationship("Asistencia", back_populates="fiesta")  # usuarios que van a esta fiesta
 
     @property
-    def num_asistentes(self):  # cuantos usuarios van a esta fiesta (cuenta su lista de asistencias)
+    def num_asistentes(self):  # cuantos usuarios van a esta fiesta 
         return len(self.asistencias)
 
 

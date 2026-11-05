@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:table_calendar/table_calendar.dart'; 
+import 'package:table_calendar/table_calendar.dart';
 import 'package:navarrafest/services/api_service.dart';
+
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
 import 'settings_screen.dart';
@@ -24,11 +26,11 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
-  List<FiestaItem> _todasLasFiestas = []; 
+  List<FiestaItem> _todasLasFiestas = [];
   List<FiestaItem> _fiestasReales = [];
   List<MunicipioItem> _municipios = [];
-  Set<DateTime> _diasConFiesta = {}; // Días que pintaremos de verde
-  
+  Set<DateTime> _diasConFiesta = {};
+
   bool _errorMunicipios = false;
   bool _cargando = true;
   String? _error;
@@ -38,7 +40,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
   void initState() {
     super.initState();
     initializeDateFormatting('es_ES', null);
-    _cargarTodasLasFiestas(); // Descargamos todas al inicio (unificado)
+    _cargarTodasLasFiestas();
     _cargarMunicipios();
   }
 
@@ -50,7 +52,9 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         _errorMunicipios = true;
       } else {
         _errorMunicipios = false;
-        _municipios = datos.map<MunicipioItem>((j) => MunicipioItem.fromJson(j)).toList();
+        _municipios = datos
+            .map<MunicipioItem>((j) => MunicipioItem.fromJson(j))
+            .toList();
       }
     });
   }
@@ -60,7 +64,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     if (_errorMunicipios) _cargarMunicipios();
   }
 
-  // 1. DESCARGA EL CATÁLOGO COMPLETO (UNIFICADA)
   Future<void> _cargarTodasLasFiestas() async {
     setState(() {
       _cargando = true;
@@ -77,7 +80,9 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
-        final listaTodas = data.map((item) => FiestaItem.fromJson(item)).toList();
+        final listaTodas = data
+            .map((item) => FiestaItem.fromJson(item))
+            .toList();
 
         Set<DateTime> dias = {};
         for (var fiesta in listaTodas) {
@@ -87,7 +92,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
               DateTime end = DateTime.parse(fiesta.fechaFin);
               start = DateTime(start.year, start.month, start.day);
               end = DateTime(end.year, end.month, end.day);
-              
+
               for (int i = 0; i <= end.difference(start).inDays; i++) {
                 dias.add(start.add(Duration(days: i)));
               }
@@ -100,7 +105,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           _diasConFiesta = dias;
           _cargando = false;
         });
-        
+
         _filtrarFiestasPorDia(_fechaSeleccionada);
       } else {
         setState(() {
@@ -116,10 +121,9 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     }
   }
 
-  // 2. FILTRA LA LISTA LOCALMENTE (Es instantáneo)
   void _filtrarFiestasPorDia(DateTime fecha) {
     final fechaComprobar = DateTime(fecha.year, fecha.month, fecha.day);
-    
+
     final listaFiltrada = _todasLasFiestas.where((fiesta) {
       if (fiesta.fechaInicio.isEmpty || fiesta.fechaFin.isEmpty) return false;
       try {
@@ -127,9 +131,11 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         DateTime fin = DateTime.parse(fiesta.fechaFin);
         DateTime inicioDate = DateTime(inicio.year, inicio.month, inicio.day);
         DateTime finDate = DateTime(fin.year, fin.month, fin.day);
-        
-        return (fechaComprobar.isAfter(inicioDate.subtract(const Duration(days: 1))) &&
-                fechaComprobar.isBefore(finDate.add(const Duration(days: 1))));
+
+        return (fechaComprobar.isAfter(
+              inicioDate.subtract(const Duration(days: 1)),
+            ) &&
+            fechaComprobar.isBefore(finDate.add(const Duration(days: 1))));
       } catch (_) {
         return false;
       }
@@ -145,7 +151,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     if (mounted) setState(() {});
   }
 
-  // 3. CALENDARIO EMERGENTE CON CÍRCULOS VERDES
   Future<void> _seleccionarFecha(BuildContext context) async {
     DateTime focusedDay = _fechaSeleccionada;
 
@@ -153,20 +158,26 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
       context: context,
       builder: (context) {
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           child: Padding(
-            padding: const EdgeInsets.all(16.0),
+            padding: const EdgeInsets.all(20.0),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Selecciona una fecha', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 10),
+                const Text(
+                  'Selecciona una fecha',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
                 TableCalendar(
                   locale: 'es_ES',
                   firstDay: DateTime(2025, 1, 1),
                   lastDay: DateTime(2030, 12, 31),
                   focusedDay: focusedDay,
-                  selectedDayPredicate: (day) => isSameDay(_fechaSeleccionada, day),
+                  selectedDayPredicate: (day) =>
+                      isSameDay(_fechaSeleccionada, day),
                   onDaySelected: (selectedDay, newFocusedDay) {
                     Navigator.pop(context);
                     _filtrarFiestasPorDia(selectedDay);
@@ -174,26 +185,45 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                   onPageChanged: (newFocusedDay) {
                     focusedDay = newFocusedDay;
                   },
-                  headerStyle: const HeaderStyle(formatButtonVisible: false, titleCentered: true),
+                  headerStyle: const HeaderStyle(
+                    formatButtonVisible: false,
+                    titleCentered: true,
+                  ),
                   calendarStyle: const CalendarStyle(
-                    selectedDecoration: BoxDecoration(color: Color(0xFFE51400), shape: BoxShape.circle),
-                    todayDecoration: BoxDecoration(color: Color(0xFFFAD9D5), shape: BoxShape.circle),
-                    todayTextStyle: TextStyle(color: Color(0xFFAE4132), fontWeight: FontWeight.bold),
+                    selectedDecoration: BoxDecoration(
+                      color: Color(0xFFC62828),
+                      shape: BoxShape.circle,
+                    ),
+                    todayDecoration: BoxDecoration(
+                      color: Color(0xFFFFCDD2),
+                      shape: BoxShape.circle,
+                    ),
+                    todayTextStyle: TextStyle(
+                      color: Color(0xFFC62828),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   calendarBuilders: CalendarBuilders(
                     defaultBuilder: (context, day, focusedDay) {
-                      final normalizedDay = DateTime(day.year, day.month, day.day);
+                      final normalizedDay = DateTime(
+                        day.year,
+                        day.month,
+                        day.day,
+                      );
                       if (_diasConFiesta.contains(normalizedDay)) {
                         return Container(
                           margin: const EdgeInsets.all(6.0),
                           alignment: Alignment.center,
                           decoration: const BoxDecoration(
-                            color: Colors.green, // <-- Círculo de fondo verde
+                            color: Colors.green,
                             shape: BoxShape.circle,
                           ),
                           child: Text(
                             '${day.day}',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         );
                       }
@@ -201,9 +231,16 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                     },
                   ),
                 ),
+                const SizedBox(height: 8),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+                  child: const Text(
+                    'Cancelar',
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -213,142 +250,291 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     );
   }
 
+  Widget _construirTarjetaFecha(String fechaFormateada) {
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 420),
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.06),
+              blurRadius: 15,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Fecha seleccionada',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.grey[500],
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  fechaFormateada,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red.shade800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 20),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade50,
+                foregroundColor: Colors.red.shade800,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: const Icon(Icons.calendar_month_rounded, size: 16),
+              label: const Text(
+                'Cambiar',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+              onPressed: () => _seleccionarFecha(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _construirBotonCambioVista() {
+    return Padding(
+      padding: const EdgeInsets.all(16.0),
+      child: Center(
+        child: SizedBox(
+          width: 220,
+          height: 48,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.red.shade800,
+              elevation: 3,
+              shadowColor: Colors.black.withOpacity(0.15),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: Colors.red.shade200),
+              ),
+            ),
+            icon: Icon(_vistaMapa ? Icons.list_rounded : Icons.map_rounded),
+            label: Text(
+              _vistaMapa ? 'Ver en Lista' : 'Ver en Mapa',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+            ),
+            onPressed: () => setState(() => _vistaMapa = !_vistaMapa),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _construirMapa() {
-    final mensajeError = _error ?? (_errorMunicipios ? 'No se pudieron cargar los municipios' : null);
+    final mensajeError =
+        _error ??
+        (_errorMunicipios ? 'No se pudieron cargar los municipios' : null);
 
     return Stack(
       children: [
         FiestasMapaView(
           municipios: _municipios,
-          fiestas: _fiestasReales, // Solo las del día seleccionado
-          todasLasFiestas: _todasLasFiestas, // Pasamos el array que esperaba tu compañero
+          fiestas: _fiestasReales,
+          todasLasFiestas: _todasLasFiestas,
           dia: _fechaSeleccionada,
           onChanged: _refrescar,
+          onSeleccionarFecha: () => _seleccionarFecha(
+            context,
+          ), // <--- ¡Vital que esté conectado aquí!
         ),
-        if (_cargando) const Positioned(top: 0, left: 0, right: 0, child: LinearProgressIndicator(color: Color(0xFFE51400))),
+        if (_cargando)
+          const Positioned(
+            top: 145,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(color: Color(0xFFC62828)),
+          ),
         if (mensajeError != null)
           Positioned(
-            top: 68, left: 12, right: 12,
+            top: 150,
+            left: 16,
+            right: 16,
             child: Material(
               color: Colors.red.shade50,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(12),
               child: Padding(
-                padding: const EdgeInsets.only(left: 10, top: 2, bottom: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 child: Row(
                   children: [
-                    Expanded(child: Text(mensajeError, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold))),
-                    TextButton(onPressed: _reintentar, child: const Text('Reintentar')),
+                    Expanded(
+                      child: Text(
+                        mensajeError,
+                        style: const TextStyle(
+                          color: Colors.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _reintentar,
+                      child: const Text('Reintentar'),
+                    ),
                   ],
                 ),
               ),
             ),
           ),
+        Positioned(
+          bottom: 16,
+          left: 0,
+          right: 0,
+          child: _construirBotonCambioVista(),
+        ),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    String fechaFormateada = DateFormat('dd/MM/yyyy').format(_fechaSeleccionada);
+    String fechaFormateada = DateFormat('dd/MM/yyyy')
+        .format(_fechaSeleccionada);
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: const Text('NavaFest', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 22)),
-        backgroundColor: const Color(0xFFE51400),
+        title: const Text(
+          'NavarraFest',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 22,
+          ),
+        ),
+        backgroundColor: Colors.red.shade800,
         elevation: 0,
+        centerTitle: true,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.person, color: Colors.white),
-            onPressed: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const AjustesScreen()));
-            },
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16.0),
-            color: Colors.grey.shade100,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Fecha seleccionada: $fechaFormateada', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500)),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const Icon(Icons.calendar_month, color: Color(0xFF00188D)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFFAD9D5),
-                          foregroundColor: const Color(0xFFAE4132),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        onPressed: () => _seleccionarFecha(context),
-                        child: const Text('Seleccionar Fecha', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-              ],
-            ),
-          ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Municipios con fiestas (${_fiestasReales.length})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-            ),
-          ),
-          Expanded(
-            child: _vistaMapa
-                ? _construirMapa()
-                : _cargando
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFFE51400)))
-                : _error != null
-                ? Center(child: Text(_error!, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)))
-                : _fiestasReales.isEmpty
-                ? const Center(child: Text('No hay festividades registradas para esta fecha.', style: TextStyle(color: Colors.grey, fontStyle: FontStyle.italic)))
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                    itemCount: _fiestasReales.length,
-                    itemBuilder: (context, index) {
-                      return FiestaCard(
-                        fiesta: _fiestasReales[index],
-                        dia: _fechaSeleccionada,
-                        onChanged: _refrescar,
+            padding: const EdgeInsets.only(right: 12.0),
+            child: Center(
+              child: Material(
+                color: Colors.transparent,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.person_outline_rounded,
+                      color: Colors.white,
+                    ),
+                    splashRadius: 24, // Controla el radio del efecto al pulsar
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              AjustesScreen(fiestasConfirmadas: []),
+                        ),
                       );
                     },
                   ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: SizedBox(
-              width: double.infinity,
-              height: 45,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFAD9D5),
-                  foregroundColor: const Color(0xFFAE4132),
-                  side: const BorderSide(color: Color(0xFFAE4132)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
-                icon: Icon(_vistaMapa ? Icons.list : Icons.map),
-                label: Text(_vistaMapa ? 'Cambiar Vista (Lista)' : 'Cambiar Vista (Mapa)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                onPressed: () => setState(() => _vistaMapa = !_vistaMapa),
               ),
             ),
           ),
         ],
       ),
+      body: _vistaMapa
+          ? _construirMapa()
+          : Column(
+              children: [
+                _construirTarjetaFecha(fechaFormateada),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20.0,
+                    vertical: 4.0,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Municipios con fiestas (${_fiestasReales.length})',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: _cargando
+                      ? Center(
+                          child: CircularProgressIndicator(
+                            color: Colors.red.shade800,
+                          ),
+                        )
+                      : _error != null
+                      ? Center(
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                              color: Colors.red,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        )
+                      : _fiestasReales.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No hay festividades registradas para esta fecha.',
+                            style: TextStyle(
+                              color: Colors.grey[600],
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16.0,
+                            vertical: 8.0,
+                          ),
+                          itemCount: _fiestasReales.length,
+                          itemBuilder: (context, index) {
+                            return FiestaCard(
+                              fiesta: _fiestasReales[index],
+                              dia: _fechaSeleccionada,
+                              onChanged: _refrescar,
+                            );
+                          },
+                        ),
+                ),
+                _construirBotonCambioVista(),
+              ],
+            ),
     );
   }
 }
