@@ -439,24 +439,28 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           Padding(
             padding: const EdgeInsets.only(right: 12.0),
             child: Center(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.person_outline_rounded,
-                    color: Colors.white,
+              child: Material(
+                color: Colors.transparent,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.2),
+                    shape: BoxShape.circle,
                   ),
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const AjustesScreen(),
-                      ),
-                    );
-                  },
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.person_outline_rounded,
+                      color: Colors.white,
+                    ),
+                    splashRadius: 24, // Controla el radio del efecto al pulsar
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AjustesScreen(),
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
