@@ -6,7 +6,7 @@ from sqlalchemy.orm import joinedload
 from database import SessionLocal
 from models import Fiesta, Usuario, Asistencia
 from schemas import FiestaListaOut, AsistenciaOut
-from seguridad import get_usuario_actual  # lo de admin (crear, editar, borrar fiestas) esta en routers/admin.py
+from seguridad import get_usuario_actual  
 
 router = APIRouter(prefix="/fiestas", tags=["fiestas"])  # rutas -> /fiestas
 

@@ -21,7 +21,7 @@ app.add_middleware(
 app.include_router(municipios.router)
 app.include_router(auth.router)
 app.include_router(fiestas.router)
-app.include_router(admin.router)  # administracion de usuarios (solo admins)
+app.include_router(admin.router) 
 
 
 @app.get("/")  
