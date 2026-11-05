@@ -255,3 +255,19 @@ def borrar_fiesta(id_fiesta: int, admin: Usuario = Depends(get_admin_actual)):
         return {"id_fiesta": id_fiesta, "borrada": True, "asistencias_borradas": asistencias}
     finally:
         db.close()
+
+@router.get("/estadisticas")
+def obtener_estadisticas_admin(admin: Usuario = Depends(get_admin_actual)):
+    db = SessionLocal()
+    try:
+        total_usuarios = db.query(Usuario).count()
+        total_fiestas = db.query(Fiesta).count()
+        total_municipios = db.query(Municipio).count()
+        
+        return {
+            "usuarios": total_usuarios,
+            "fiestas": total_fiestas,
+            "municipios": total_municipios,
+        }
+    finally:
+        db.close()
