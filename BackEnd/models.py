@@ -57,7 +57,7 @@ class Fiesta(Base):
     asistencias = relationship("Asistencia", back_populates="fiesta")  # usuarios que van a esta fiesta
 
     @property
-    def num_asistentes(self):  # cuantos usuarios van a esta fiesta (cuenta su lista de asistencias)
+    def num_asistentes(self):  # cuantos usuarios van a esta fiesta 
         return len(self.asistencias)
 
 

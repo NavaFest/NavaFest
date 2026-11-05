@@ -101,19 +101,15 @@ class AsistenciaOut(BaseModel):  # un dia concreto al que voy
     fecha_asistencia: date
     municipio: MunicipioOut
 
-
-#ADMIN ----- Usuarios
-
-class AdminUsuarioCreate(UsuarioCreate):  # lo mismo que el registro + el rol (si no se dice, 'usuario')
+class AdminUsuarioCreate(UsuarioCreate):  #admin usuario
     rol: str = "usuario"
 
 
-class CambioRol(BaseModel):  # lo que manda un admin para cambiar el rol de un usuario
-    rol: str  # 'usuario' o 'admin'
+class CambioRol(BaseModel):  # lo que manda un admin para cambiar el rol 
+    rol: str  
 
 
 class AdminUsuarioOut(BaseModel):  # lo que ve el admin de cada usuario
-    # datos personales opcionales: hay usuarios antiguos que no los tienen y no deben romper el listado
     id_usuario: int
     nombre_usuario: str
     email: str
