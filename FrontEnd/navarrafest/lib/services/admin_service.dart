@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:navarrafest/services/api_service.dart';
 
-//admin servicio 
+//admin servicio
 class RespuestaAdmin {
   final bool ok;
   final dynamic datos;
@@ -39,15 +39,20 @@ class AdminService {
 
       final json = _leerJson(r);
       if (r.statusCode == 200) return RespuestaAdmin(ok: true, datos: json);
-      print('Admin $metodo $ruta: ${r.statusCode} - ${r.body}');
-      return RespuestaAdmin(ok: false, error: _mensajeError(r.statusCode, json));
+
+      // Corregido el error de sintaxis del print aquí:
+      print('Admin $metodo $ruta: ${r.statusCode} ${r.body}');
+
+      return RespuestaAdmin(
+        ok: false,
+        error: _mensajeError(r.statusCode, json),
+      );
     } catch (e) {
       print('Error de conexión (admin): $e');
       return RespuestaAdmin(ok: false, error: 'Error de conexión');
     }
   }
 
-  
   static dynamic _leerJson(http.Response r) {
     try {
       return jsonDecode(utf8.decode(r.bodyBytes));
@@ -65,9 +70,13 @@ class AdminService {
     return 'Error del servidor ($codigo)';
   }
 
+  // Peticiones administrador
 
-  //Peticiones admintrador
-  //usuarios (/admin/usuarios) 
+  // Nuevo endpoint de estadísticas generales
+  static Future<RespuestaAdmin> obtenerEstadisticas() =>
+      _peticion('GET', '/admin/estadisticas');
+
+  // usuarios (/admin/usuarios)
   static Future<RespuestaAdmin> listarUsuarios() =>
       _peticion('GET', '/admin/usuarios/');
 
@@ -85,8 +94,9 @@ class AdminService {
   static Future<RespuestaAdmin> eliminarUsuario(int id) =>
       _peticion('DELETE', '/admin/usuarios/$id');
 
-  //fiesta /admin/fiestas)
-  static Future<RespuestaAdmin> listarFiestas() => _peticion('GET', '/fiestas/');
+  // fiesta (/admin/fiestas)
+  static Future<RespuestaAdmin> listarFiestas() =>
+      _peticion('GET', '/fiestas/');
 
   static Future<RespuestaAdmin> crearFiesta(Map<String, dynamic> datos) =>
       _peticion('POST', '/admin/fiestas/', datos);
