@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
+import 'admin_screen.dart';
 
 class AjustesScreen extends StatefulWidget {
   final List<Map<String, dynamic>>? fiestasConfirmadas;
@@ -36,6 +37,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
     final asistencias = await ApiService.obtenerMisAsistencias();
 
     if (perfil != null) {
+      Sesion.rol = perfil['rol'];
       setState(() {
         _nombreController.text = perfil['nombre'] ?? '';
         _apellidosController.text =
@@ -709,6 +711,48 @@ class _AjustesScreenState extends State<AjustesScreen> {
                     ),
                     onPressed: _cerrarSesion,
                   ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            if (Sesion.rol == 'admin') ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.grey.shade800,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                  icon: const Icon(Icons.admin_panel_settings),
+                  label: const Text(
+                    'Panel de administración',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AdminScreen()),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // BOTONES INFERIORES
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.red.shade800,
+                  side: BorderSide(color: Colors.red.shade800),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+                icon: const Icon(Icons.key),
+                label: const Text(
+                  'Cambiar Contraseña',
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 20),
               ],

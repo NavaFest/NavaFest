@@ -56,37 +56,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
       builder: (BuildContext context) {
         return StatefulBuilder(
           builder: (context, setState) {
-            void _onTextChanged(String value, int index) {
-              if (value.isNotEmpty && index < 5) {
-                focusNodes[index + 1].requestFocus();
-              } else if (value.isEmpty && index > 0) {
-                focusNodes[index - 1].requestFocus();
-              }
-            }
-
             return AlertDialog(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(24),
               ),
-              titlePadding: const EdgeInsets.only(top: 24, left: 24, right: 24),
+              titlePadding: const EdgeInsets.only(top: 28, left: 24, right: 24),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 24,
                 vertical: 16,
               ),
               actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-
               title: Column(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(0.1),
+                      color: Colors.red.shade50,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.mark_email_read_rounded,
-                      color: Color(0xFFC62828),
-                      size: 36,
+                      color: Colors.red.shade800,
+                      size: 38,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -94,14 +85,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     "Verificación de Correo",
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 22,
                       fontWeight: FontWeight.bold,
                       color: Colors.black87,
                     ),
                   ),
                 ],
               ),
-
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -121,9 +111,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   ),
                   const SizedBox(height: 24),
-
-                  // Fila con los 6 bloques independientes separados por un espacio fijo
-                  // Fila con los 6 bloques independientes mejorados con navegación por flechas y borrado inteligente
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(6, (index) {
@@ -132,29 +119,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         width: 42,
                         height: 52,
                         child: KeyboardListener(
-                          focusNode: FocusNode(), // Nodo auxiliar para escuchar teclas físicas/especiales
+                          focusNode: FocusNode(),
                           onKeyEvent: (KeyEvent event) {
-                            // Detectar cuando se pulsa una tecla (KeyDownEvent)
                             if (event is KeyDownEvent) {
-                              // Si pulsa FLECHA IZQUIERDA y no estamos en la primera celda
                               if (event.logicalKey ==
                                       LogicalKeyboardKey.arrowLeft &&
                                   index > 0) {
                                 focusNodes[index - 1].requestFocus();
-                              }
-                              // Si pulsa FLECHA DERECHA y no estamos en la última celda
-                              else if (event.logicalKey ==
+                              } else if (event.logicalKey ==
                                       LogicalKeyboardKey.arrowRight &&
                                   index < 5) {
                                 focusNodes[index + 1].requestFocus();
-                              }
-                              // Si pulsa BACKSPACE (Borrar) en una celda vacía, retrocede al anterior
-                              else if (event.logicalKey ==
+                              } else if (event.logicalKey ==
                                       LogicalKeyboardKey.backspace &&
                                   controllers[index].text.isEmpty &&
                                   index > 0) {
                                 focusNodes[index - 1].requestFocus();
-                                // Opcional: limpiar también la celda anterior al retroceder
                                 controllers[index - 1].clear();
                               }
                             }
@@ -177,19 +157,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               filled: true,
                               fillColor: Colors.grey[100],
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(12),
                                 borderSide: BorderSide.none,
                               ),
                               focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                borderSide: const BorderSide(
-                                  color: Color(0xFFC62828),
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(
+                                  color: Colors.red.shade800,
                                   width: 1.5,
                                 ),
                               ),
                             ),
                             onChanged: (value) {
-                              // Salto automático al escribir un número
                               if (value.isNotEmpty && index < 5) {
                                 focusNodes[index + 1].requestFocus();
                               }
@@ -201,7 +180,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ],
               ),
-
               actions: [
                 Row(
                   children: [
@@ -209,9 +187,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: TextButton(
                         onPressed: () => Navigator.of(context).pop(),
                         style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         child: Text(
@@ -227,7 +205,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     Expanded(
                       child: ElevatedButton(
                         onPressed: () async {
-                          // Unimos los 6 dígitos introducidos
                           String codigoIngresado = controllers
                               .map((c) => c.text)
                               .join();
@@ -245,7 +222,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           }
 
                           try {
-                            // 1. Validar código con el backend (/auth/verificar-codigo)
                             final respuestaVerificacion = await http.post(
                               Uri.parse(
                                 'https://navafest.onrender.com/auth/verificar-codigo',
@@ -258,9 +234,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             );
 
                             if (respuestaVerificacion.statusCode == 200) {
-                              Navigator.of(context).pop(); // Cierra el diálogo
+                              Navigator.of(context).pop();
 
-                              // 2. Registrar usuario en la base de datos (/auth/registro)
                               final respuestaRegistro = await http.post(
                                 Uri.parse(
                                   'https://navafest.onrender.com/auth/registro',
@@ -291,9 +266,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       backgroundColor: Colors.green,
                                     ),
                                   );
-                                  Navigator.pop(
-                                    context,
-                                  ); // Vuelve atrás / Login
+                                  Navigator.pop(context);
                                 }
                               } else {
                                 final errorData = jsonDecode(
@@ -335,12 +308,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           }
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFC62828),
+                          backgroundColor: Colors.red.shade800,
                           foregroundColor: Colors.white,
                           elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         child: const Text(
@@ -359,7 +332,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  // Función para abrir el calendario de selección de fecha
   Future<void> _selectBirthDate(BuildContext context) async {
     final DateTime? picked = await showDatePicker(
       context: context,
@@ -379,336 +351,482 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(
+        0xFFF8F9FA,
+      ), // Fondo general limpio y moderno
       appBar: AppBar(
         title: const Text('NavarraFest'),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
         centerTitle: true,
+        elevation: 0,
       ),
-      body: SafeArea(
+      body: Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20.0),
-          child: Card(
-            elevation: 4,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+          padding: const EdgeInsets.all(24.0),
+          child: Container(
+            constraints: const BoxConstraints(
+              maxWidth: 500,
+            ), // Ancho máximo profesional estilo tarjeta
+            padding: const EdgeInsets.all(32.0),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(
+                24,
+              ), // Bordes redondeados idénticos al login
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.06),
+                  blurRadius: 20,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(
-                    Icons.app_registration,
-                    size: 56,
-                    color: Colors.red,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Logo o Icono superior moderno
+                Center(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      'assets/icon/icon.png',
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.app_registration_rounded,
+                            size: 36,
+                            color: Colors.red.shade800,
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Crear cuenta',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Crear cuenta',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
                   ),
-                  const SizedBox(height: 24),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Completa tus datos para registrarte',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                ),
+                const SizedBox(height: 28),
 
-                  // 1. Campo Nombre
-                  TextField(
-                    controller: _firstNameController,
-                    decoration: InputDecoration(
-                      labelText: 'Nombre',
-                      prefixIcon: const Icon(Icons.badge, color: Colors.red),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                // 1. Campo Nombre
+                TextField(
+                  controller: _firstNameController,
+                  decoration: InputDecoration(
+                    labelText: 'Nombre',
+                    prefixIcon: Icon(
+                      Icons.badge_outlined,
+                      color: Colors.red.shade800,
+                    ),
+                    filled: true,
+                    fillColor: Colors.grey.shade100,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: Colors.red.shade800,
+                        width: 1.5,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 16),
 
-                  // 2. Campo Primer Apellido
-                  TextField(
-                    controller: _firstLastNameController,
-                    decoration: InputDecoration(
-                      labelText: 'Primer Apellido',
-                      prefixIcon: const Icon(
-                        Icons.badge_outlined,
-                        color: Colors.red,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                // 2. Campo Primer Apellido
+                TextField(
+                  controller: _firstLastNameController,
+                  decoration: InputDecoration(
+                    labelText: 'Primer Apellido',
+                    prefixIcon: Icon(
+                      Icons.badge_outlined,
+                      color: Colors.red.shade800,
+                    ),
+                    filled: true,
+                    fillColor: Colors.grey.shade100,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: Colors.red.shade800,
+                        width: 1.5,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 16),
 
-                  // 3. Campo Segundo Apellido
-                  TextField(
-                    controller: _secondLastNameController,
-                    decoration: InputDecoration(
-                      labelText: 'Segundo Apellido',
-                      prefixIcon: const Icon(
-                        Icons.badge_outlined,
-                        color: Colors.red,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                // 3. Campo Segundo Apellido
+                TextField(
+                  controller: _secondLastNameController,
+                  decoration: InputDecoration(
+                    labelText: 'Segundo Apellido',
+                    prefixIcon: Icon(
+                      Icons.badge_outlined,
+                      color: Colors.red.shade800,
+                    ),
+                    filled: true,
+                    fillColor: Colors.grey.shade100,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: Colors.red.shade800,
+                        width: 1.5,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 16),
 
-                  // Fila para Fecha de nacimiento y Sexo
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Selector de Fecha de Nacimiento
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => _selectBirthDate(context),
-                          child: IgnorePointer(
-                            child: TextField(
-                              decoration: InputDecoration(
-                                labelText: 'Fecha de nac.',
-                                hintText: _birthDate == null
-                                    ? 'dd/mm/aaaa'
-                                    : _formatDate(_birthDate!),
-                                prefixIcon: const Icon(
-                                  Icons.calendar_today,
-                                  color: Colors.red,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 12,
+                // Fila para Fecha de nacimiento y Sexo
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _selectBirthDate(context),
+                        child: IgnorePointer(
+                          child: TextField(
+                            decoration: InputDecoration(
+                              labelText: 'Fecha de nac.',
+                              hintText: _birthDate == null
+                                  ? 'dd/mm/aaaa'
+                                  : _formatDate(_birthDate!),
+                              prefixIcon: Icon(
+                                Icons.calendar_today_rounded,
+                                color: Colors.red.shade800,
+                              ),
+                              filled: true,
+                              fillColor: Colors.grey.shade100,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide.none,
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(
+                                  color: Colors.red.shade800,
+                                  width: 1.5,
                                 ),
                               ),
-                              controller: TextEditingController(
-                                text: _birthDate == null
-                                    ? ''
-                                    : _formatDate(_birthDate!),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 14,
                               ),
+                            ),
+                            controller: TextEditingController(
+                              text: _birthDate == null
+                                  ? ''
+                                  : _formatDate(_birthDate!),
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-
-                      // Desplegable de Sexo
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: _selectedSex,
-                          decoration: InputDecoration(
-                            labelText: 'Sexo',
-                            prefixIcon: const Icon(
-                              Icons.person_outline,
-                              color: Colors.red,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 12,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _selectedSex,
+                        decoration: InputDecoration(
+                          labelText: 'Sexo',
+                          prefixIcon: Icon(
+                            Icons.person_outline_rounded,
+                            color: Colors.red.shade800,
+                          ),
+                          filled: true,
+                          fillColor: Colors.grey.shade100,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: Colors.red.shade800,
+                              width: 1.5,
                             ),
                           ),
-                          isExpanded: true,
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'Masculino',
-                              child: Text('Masculino'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'Femenino',
-                              child: Text('Femenino'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'No especificar',
-                              child: Text('No especificar'),
-                            ),
-                          ],
-                          onChanged: (newValue) {
-                            setState(() {
-                              _selectedSex = newValue;
-                            });
-                          },
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 14,
+                          ),
                         ),
+                        isExpanded: true,
+                        items: const [
+                          DropdownMenuItem(
+                            value: 'Masculino',
+                            child: Text('Masculino'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'Femenino',
+                            child: Text('Femenino'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'No especificar',
+                            child: Text('No especificar'),
+                          ),
+                        ],
+                        onChanged: (newValue) {
+                          setState(() {
+                            _selectedSex = newValue;
+                          });
+                        },
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
 
-                  // 4. Correo electrónico
-                  TextField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      labelText: 'Correo electrónico',
-                      prefixIcon: const Icon(Icons.email, color: Colors.red),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                // 4. Correo electrónico
+                TextField(
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: 'Correo electrónico',
+                    prefixIcon: Icon(
+                      Icons.email_outlined,
+                      color: Colors.red.shade800,
+                    ),
+                    filled: true,
+                    fillColor: Colors.grey.shade100,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: Colors.red.shade800,
+                        width: 1.5,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 16),
 
-                  // Usuario
-                  TextField(
-                    controller: _usernameController,
-                    decoration: InputDecoration(
-                      labelText: 'Usuario',
-                      prefixIcon: const Icon(Icons.person, color: Colors.red),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                // Usuario
+                TextField(
+                  controller: _usernameController,
+                  decoration: InputDecoration(
+                    labelText: 'Usuario',
+                    prefixIcon: Icon(
+                      Icons.person_outline,
+                      color: Colors.red.shade800,
+                    ),
+                    filled: true,
+                    fillColor: Colors.grey.shade100,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: Colors.red.shade800,
+                        width: 1.5,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 16),
 
-                  // Contraseña
-                  TextField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: 'Contraseña',
-                      prefixIcon: const Icon(Icons.lock, color: Colors.red),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                // Contraseña
+                TextField(
+                  controller: _passwordController,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: 'Contraseña',
+                    prefixIcon: Icon(
+                      Icons.lock_outline,
+                      color: Colors.red.shade800,
+                    ),
+                    filled: true,
+                    fillColor: Colors.grey.shade100,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: Colors.red.shade800,
+                        width: 1.5,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                ),
+                const SizedBox(height: 16),
 
-                  //Campo Repetir Contraseña
-                  TextField(
-                    controller: _confirmPasswordController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: 'Repetir Contraseña',
-                      prefixIcon: const Icon(
-                        Icons.lock_outline,
-                        color: Colors.red,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
+                // Campo Repetir Contraseña
+                TextField(
+                  controller: _confirmPasswordController,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: 'Repetir Contraseña',
+                    prefixIcon: Icon(
+                      Icons.lock_reset_rounded,
+                      color: Colors.red.shade800,
+                    ),
+                    filled: true,
+                    fillColor: Colors.grey.shade100,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(
+                        color: Colors.red.shade800,
+                        width: 1.5,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                ),
+                const SizedBox(height: 28),
 
-                  // Botón Confirmar Registro
-                  ElevatedButton(
-                    onPressed: _cargando
-                        ? null
-                        : () async {
-                            final nombre = _firstNameController.text.trim();
-                            final apellido1 = _firstLastNameController.text
-                                .trim();
-                            final apellido2 = _secondLastNameController.text
-                                .trim();
-                            final email = _emailController.text.trim();
-                            final usuario = _usernameController.text.trim();
-                            final contrasena = _passwordController.text.trim();
-                            final confirmarContrasena =
-                                _confirmPasswordController.text.trim();
+                // Botón Confirmar Registro
+                ElevatedButton(
+                  onPressed: _cargando
+                      ? null
+                      : () async {
+                          final nombre = _firstNameController.text.trim();
+                          final apellido1 = _firstLastNameController.text
+                              .trim();
+                          final apellido2 = _secondLastNameController.text
+                              .trim();
+                          final email = _emailController.text.trim();
+                          final usuario = _usernameController.text.trim();
+                          final contrasena = _passwordController.text.trim();
+                          final confirmarContrasena = _confirmPasswordController
+                              .text
+                              .trim();
 
-                            if (nombre.isEmpty ||
-                                apellido1.isEmpty ||
-                                email.isEmpty ||
-                                usuario.isEmpty ||
-                                contrasena.isEmpty ||
-                                confirmarContrasena.isEmpty ||
-                                _birthDate == null ||
-                                _selectedSex == null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Por favor, rellena todos los campos obligatorios',
-                                  ),
+                          if (nombre.isEmpty ||
+                              apellido1.isEmpty ||
+                              email.isEmpty ||
+                              usuario.isEmpty ||
+                              contrasena.isEmpty ||
+                              confirmarContrasena.isEmpty ||
+                              _birthDate == null ||
+                              _selectedSex == null) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Por favor, rellena todos los campos obligatorios',
                                 ),
-                              );
-                              return;
-                            }
+                              ),
+                            );
+                            return;
+                          }
 
-                            if (contrasena != confirmarContrasena) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Las contraseñas no coinciden. Verifícalas.',
-                                  ),
-                                  backgroundColor: Colors.red,
+                          if (contrasena != confirmarContrasena) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Las contraseñas no coinciden. Verifícalas.',
                                 ),
-                              );
-                              return;
-                            }
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                            return;
+                          }
 
-                            setState(() {
-                              _cargando = true;
-                            });
+                          setState(() {
+                            _cargando = true;
+                          });
 
-                            final fechaPython =
-                                '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}';
+                          final fechaPython =
+                              '${_birthDate!.year}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}';
 
-                            final envioExitoso =
-                                await ApiService.solicitarCodigoVerificacion(
-                                  email,
-                                );
-
-                            if (mounted) {
-                              setState(() {
-                                _cargando = false;
-                              });
-                            }
-
-                            if (envioExitoso && mounted) {
-                              _mostrarDialogoCodigoVerificacion(
+                          final envioExitoso =
+                              await ApiService.solicitarCodigoVerificacion(
                                 email,
-                                usuario,
-                                contrasena,
-                                nombre,
-                                apellido1,
-                                apellido2,
-                                _selectedSex!,
-                                fechaPython,
                               );
-                            } else if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Error al enviar el correo de verificación. Revisa el email.',
-                                  ),
-                                  backgroundColor: Colors.red,
+
+                          if (mounted) {
+                            setState(() {
+                              _cargando = false;
+                            });
+                          }
+
+                          if (envioExitoso && mounted) {
+                            _mostrarDialogoCodigoVerificacion(
+                              email,
+                              usuario,
+                              contrasena,
+                              nombre,
+                              apellido1,
+                              apellido2,
+                              _selectedSex!,
+                              fechaPython,
+                            );
+                          } else if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Error al enviar el correo de verificación. Revisa el email.',
                                 ),
-                              );
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red.shade800,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red.shade800,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: _cargando
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2.5,
-                            ),
-                          )
-                        : const Text(
-                            'Crear cuenta',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
                   ),
-                ],
-              ),
+                  child: _cargando
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.5,
+                          ),
+                        )
+                      : const Text(
+                          'Crear cuenta',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                ),
+              ],
             ),
           ),
         ),
