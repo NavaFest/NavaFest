@@ -261,7 +261,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.06),
+              color: Colors.black.withValues(alpha: 0.06),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -332,7 +332,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
               backgroundColor: Colors.white,
               foregroundColor: Colors.red.shade800,
               elevation: 3,
-              shadowColor: Colors.black.withOpacity(0.15),
+              shadowColor: Colors.black.withValues(alpha: 0.15),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: Colors.red.shade200),
@@ -443,7 +443,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                 color: Colors.transparent,
                 child: Ink(
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
