@@ -456,7 +456,8 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const AjustesScreen(),
+                          builder: (context) =>
+                              AjustesScreen(fiestasConfirmadas: []),
                         ),
                       );
                     },

@@ -304,8 +304,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    onPressed: widget
-                        .onSeleccionarFecha, // <--- Botón totalmente activo
+                    onPressed: widget.onSeleccionarFecha,
                   ),
                 ],
               ),
@@ -313,12 +312,12 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           ),
         ),
 
-        // 4. TARJETA INFERIOR FLOTANTE (al pulsar un marcador)
+        // 4. TARJETA INFERIOR FLOTANTE (Subida a bottom: 85 para no solaparse con el botón)
         if (seleccionado != null)
           Positioned(
             left: 16,
             right: 16,
-            bottom: 75,
+            bottom: 105, // <--- Subido para dejar espacio perfecto al botón inferior
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {},
