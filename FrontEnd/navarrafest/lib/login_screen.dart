@@ -17,6 +17,19 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA), // Fondo gris muy suave y limpio
+      appBar: AppBar(
+        title: const Text(
+          'NavarraFest',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 22,
+          ),
+        ),
+        backgroundColor: Colors.red.shade800,
+        elevation: 0,
+        centerTitle: true,
+      ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
@@ -69,19 +82,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 20),
                       const Text(
-                        'NavarraFest',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
                         'Inicia sesión para continuar',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+                        style: TextStyle(fontSize: 14, color: Colors.grey),
                       ),
                       const SizedBox(height: 32),
 
@@ -138,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 28),
 
-                      // Botón Entrar (Con toda tu lógica intacta)
+                      // Botón Entrar
                       ElevatedButton(
                         onPressed: _cargando
                             ? null
@@ -221,7 +224,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Bloque inferior para registro (Integrado con estilo limpio y tu ruta '/register')
+                // Bloque inferior para registro
                 Container(
                   padding: const EdgeInsets.all(20.0),
                   decoration: BoxDecoration(
