@@ -5,8 +5,10 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:navarrafest/services/api_service.dart';
 
 import 'dart:convert';
-
 import 'package:http/http.dart' as http;
+
+// IMPORT GEOLOCATOR
+import 'package:geolocator/geolocator.dart';
 
 import 'settings_screen.dart';
 import 'fiestas_mapa_screen.dart';
@@ -23,6 +25,7 @@ class ListaFiestasScreen extends StatefulWidget {
 
 class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
   DateTime _fechaSeleccionada = DateTime.now();
+  Position? _miUbicacion; // <--- VARIABLE AÑADIDA
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
@@ -261,7 +264,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
+              color: Colors.black.withOpacity(0.06),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -332,7 +335,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
               backgroundColor: Colors.white,
               foregroundColor: Colors.red.shade800,
               elevation: 3,
-              shadowColor: Colors.black.withValues(alpha: 0.15),
+              shadowColor: Colors.black.withOpacity(0.15),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: Colors.red.shade200),
@@ -350,6 +353,50 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     );
   }
 
+  // FUNCIÓN PARA OBTENER GPS
+  Future<void> _obtenerUbicacionActual() async {
+    bool serviceEnabled;
+    LocationPermission permission;
+
+    serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      print('❌ El GPS está desactivado.');
+      return;
+    }
+
+    permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied) {
+        print('❌ El usuario denegó los permisos.');
+        return;
+      }
+    }
+    
+    if (permission == LocationPermission.deniedForever) {
+      print('❌ Permisos denegados permanentemente.');
+      return;
+    } 
+
+    print('Buscando señal GPS...');
+    Position position = await Geolocator.getCurrentPosition(
+      desiredAccuracy: LocationAccuracy.high
+    );
+    
+    if (mounted) {
+      setState(() {
+        _miUbicacion = position;
+        _vistaMapa = true; 
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Ubicación obtenida: ${position.latitude}, ${position.longitude}'),
+          backgroundColor: Colors.green,
+        )
+      );
+    }
+  }
+
   Widget _construirMapa() {
     final mensajeError =
         _error ??
@@ -364,6 +411,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           dia: _fechaSeleccionada,
           onChanged: _refrescar,
           onSeleccionarFecha: () => _seleccionarFecha(context),
+          miUbicacion: _miUbicacion, // <--- PASAMOS TU UBICACIÓN AL MAPA
         ),
         if (_cargando)
           const Positioned(
@@ -444,6 +492,11 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         elevation: 0,
         centerTitle: true,
         actions: [
+          // AÑADIDO: BOTÓN DE RADAR EN LA ESQUINA SUPERIOR
+          IconButton(
+            icon: const Icon(Icons.my_location, color: Colors.white),
+            onPressed: _obtenerUbicacionActual,
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 12.0),
             child: Center(
@@ -451,7 +504,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                 color: Colors.transparent,
                 child: Ink(
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: Colors.white.withOpacity(0.2),
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(

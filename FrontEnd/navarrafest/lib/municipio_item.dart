@@ -14,11 +14,18 @@ class MunicipioItem {
 
   // Mapea el JSON de GET /municipios/
   factory MunicipioItem.fromJson(Map<String, dynamic> json) {
+    double parseDoubleSeguro(dynamic valor) {
+      if (valor == null) return 0.0;
+      if (valor is num) return valor.toDouble();
+      if (valor is String) return double.tryParse(valor) ?? 0.0;
+      return 0.0;
+    }
+
     return MunicipioItem(
       idMunicipio: json['id_municipio'] ?? 0,
       nombreMunicipio: json['nombre_municipio'] ?? 'Municipio',
-      latitud: (json['latitud'] as num?)?.toDouble() ?? 0.0,
-      longitud: (json['longitud'] as num?)?.toDouble() ?? 0.0,
+      latitud: parseDoubleSeguro(json['latitud']),
+      longitud: parseDoubleSeguro(json['longitud']),
     );
   }
 }

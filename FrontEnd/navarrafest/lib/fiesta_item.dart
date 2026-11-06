@@ -27,6 +27,13 @@ class FiestaItem {
   // Mapea el JSON devuelto por tu Back-End
   factory FiestaItem.fromJson(Map<String, dynamic> json) {
     final municipio = json['municipio'] ?? {};
+    
+    double parseDoubleSeguro(dynamic valor) {
+      if (valor == null) return 0.0;
+      if (valor is num) return valor.toDouble();
+      if (valor is String) return double.tryParse(valor) ?? 0.0;
+      return 0.0;
+    }
 
     return FiestaItem(
       idFiesta: json['id_fiesta'] ?? 0,
@@ -35,9 +42,8 @@ class FiestaItem {
       nombreMunicipio: municipio['nombre_municipio'] ?? 'Municipio',
       fechaInicio: json['fecha_inicio'] ?? '',
       fechaFin: json['fecha_fin'] ?? '',
-      // En tu JSON latitud/longitud vienen intercambiadas o en formato numérico
-      latitud: (municipio['latitud'] as num?)?.toDouble() ?? 0.0,
-      longitud: (municipio['longitud'] as num?)?.toDouble() ?? 0.0,
+      latitud: parseDoubleSeguro(municipio['latitud']),
+      longitud: parseDoubleSeguro(municipio['longitud']),
       numAsistentes: json['num_asistentes'] ?? 0,
       asistire: json['asistire'] ?? false,
     );
