@@ -178,7 +178,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
-            onTap: (_, __) {
+            onTap: (_, _) {
               FocusScope.of(context).unfocus();
               setState(() => _seleccionadoId = null);
             },
@@ -244,7 +244,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.08),
+                  color: Colors.black.withValues(alpha: 0.08),
                   blurRadius: 15,
                   offset: const Offset(0, 5),
                 ),
@@ -317,7 +317,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
+                    color: Colors.black.withValues(alpha: 0.08),
                     blurRadius: 15,
                     offset: const Offset(0, 5),
                   ),
@@ -432,7 +432,7 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withValues(alpha: 0.08),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
