@@ -363,9 +363,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           todasLasFiestas: _todasLasFiestas,
           dia: _fechaSeleccionada,
           onChanged: _refrescar,
-          onSeleccionarFecha: () => _seleccionarFecha(
-            context,
-          ), // <--- ¡Vital que esté conectado aquí!
+          onSeleccionarFecha: () => _seleccionarFecha(context),
         ),
         if (_cargando)
           const Positioned(
@@ -424,15 +422,25 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: const Text(
-          'NavarraFest',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 22,
-          ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'NavarraFest',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            Text(
+              _vistaMapa ? ' • Mapa' : ' • Lista',
+              style: const TextStyle(
+                fontWeight: FontWeight.w300,
+                fontSize: 16,
+                color: Colors.white70,
+              ),
+            ),
+          ],
         ),
         backgroundColor: Colors.red.shade800,
+        foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
         actions: [
@@ -451,7 +459,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                       Icons.person_outline_rounded,
                       color: Colors.white,
                     ),
-                    splashRadius: 24, // Controla el radio del efecto al pulsar
+                    splashRadius: 24,
                     onPressed: () {
                       Navigator.push(
                         context,

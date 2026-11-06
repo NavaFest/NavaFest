@@ -4,7 +4,7 @@ import 'package:navarrafest/services/api_service.dart';
 import 'admin_screen.dart';
 
 class AjustesScreen extends StatefulWidget {
-  final List<Map<String, dynamic>> fiestasConfirmadas;
+  final List fiestasConfirmadas;
   const AjustesScreen({super.key, required this.fiestasConfirmadas});
 
   @override
@@ -280,9 +280,22 @@ class _AjustesScreenState extends State<AjustesScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: const Text(
-          'Perfil y Ajustes',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'NavarraFest',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            Text(
+              ' • Perfil y Ajustes',
+              style: TextStyle(
+                fontWeight: FontWeight.w300,
+                fontSize: 16,
+                color: Colors.white70,
+              ),
+            ),
+          ],
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -453,7 +466,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // DATOS PERSONALES (INCLUYENDO EL BOTÓN DE CAMBIAR CONTRASEÑA AQUÍ)
+                // DATOS PERSONALES
                 Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
@@ -583,7 +596,6 @@ class _AjustesScreenState extends State<AjustesScreen> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      // BOTÓN DE CAMBIAR CONTRASEÑA AQUÍ DENTRO
                       SizedBox(
                         width: double.infinity,
                         height: 48,
@@ -722,7 +734,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                   const SizedBox(height: 14),
                 ],
 
-                // BOTÓN DE CERRAR SESIÓN ABAJO DEL TODO
+                // BOTÓN DE CERRAR SESIÓN
                 SizedBox(
                   width: double.infinity,
                   height: 50,

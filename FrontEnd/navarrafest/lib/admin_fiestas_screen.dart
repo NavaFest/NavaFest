@@ -73,19 +73,47 @@ class _AdminFiestasScreenState extends State<AdminFiestasScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
-        title: const Text('Fiestas'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'NavarraFest',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            Text(
+              ' • Admin • Fiestas',
+              style: TextStyle(
+                fontWeight: FontWeight.w300,
+                fontSize: 16,
+                color: Colors.white70,
+              ),
+            ),
+          ],
+        ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
         centerTitle: true,
+        elevation: 0,
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _cargar),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _cargar,
+            tooltip: 'Actualizar',
+          ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         backgroundColor: Colors.red.shade800,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        icon: const Icon(Icons.celebration_rounded),
+        label: const Text(
+          'Nueva fiesta',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
         onPressed: () => _abrirFormulario(),
-        child: const Icon(Icons.add, color: Colors.white),
       ),
       body: _cuerpo(),
     );
@@ -93,48 +121,165 @@ class _AdminFiestasScreenState extends State<AdminFiestasScreen> {
 
   Widget _cuerpo() {
     if (_cargando) {
-      return const Center(child: CircularProgressIndicator(color: Colors.red));
+      return Center(
+        child: CircularProgressIndicator(color: Colors.red.shade800),
+      );
     }
     if (_error != null) {
       return Center(
-        child: Text(_error!, style: const TextStyle(color: Colors.red)),
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Text(
+            _error!,
+            style: TextStyle(color: Colors.red.shade700, fontSize: 15),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+
+    if (_fiestas.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.celebration_outlined,
+              size: 64,
+              color: Colors.grey.shade400,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'No hay fiestas registradas',
+              style: TextStyle(
+                fontSize: 16,
+                color: Colors.grey.shade600,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
       );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.only(top: 8, bottom: 80),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
       itemCount: _fiestas.length,
       itemBuilder: (context, i) {
         final f = _fiestas[i];
-        return Card(
-          margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          child: ListTile(
-            leading: Icon(Icons.celebration, color: Colors.red.shade800),
-            title: Text(
-              f['nombre_fiesta'],
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            subtitle: Text(
-              '${f['municipio']['nombre_municipio']}\n'
-              '${_formatoFecha(f['fecha_inicio'])} - ${_formatoFecha(f['fecha_fin'])}'
-              ' · ${f['num_asistentes']} asistencias',
-            ),
-            isThreeLine: true,
-            trailing: PopupMenuButton<String>(
-              onSelected: (opcion) {
-                if (opcion == 'editar') {
-                  _abrirFormulario(f);
-                } else {
-                  _borrar(f);
-                }
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'editar', child: Text('Editar')),
-                PopupMenuItem(
-                  value: 'borrar',
-                  child: Text('Borrar', style: TextStyle(color: Colors.red)),
+        return Container(
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.03),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+            border: Border.all(color: Colors.grey.shade200, width: 1),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 8,
+              ),
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade50,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ],
+                child: Icon(
+                  Icons.celebration_rounded,
+                  color: Colors.red.shade800,
+                  size: 24,
+                ),
+              ),
+              title: Text(
+                f['nombre_fiesta'],
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: Colors.black87,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      f['municipio']['nombre_municipio'],
+                      style: TextStyle(
+                        color: Colors.grey.shade700,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_formatoFecha(f['fecha_inicio'])} - ${_formatoFecha(f['fecha_fin'])} · ${f['num_asistentes']} asistencias',
+                      style: TextStyle(
+                        color: Colors.grey.shade500,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              isThreeLine: true,
+              trailing: PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                onSelected: (opcion) {
+                  if (opcion == 'editar') {
+                    _abrirFormulario(f);
+                  } else {
+                    _borrar(f);
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(
+                    value: 'editar',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.edit_rounded,
+                          size: 18,
+                          color: Colors.black54,
+                        ),
+                        SizedBox(width: 10),
+                        Text('Editar'),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem(
+                    value: 'borrar',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_rounded, size: 18, color: Colors.red),
+                        SizedBox(width: 10),
+                        Text(
+                          'Borrar',
+                          style: TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -206,6 +351,19 @@ class _FormularioFiestaScreenState extends State<FormularioFiestaScreen> {
       initialDate: actual ?? DateTime.now(),
       firstDate: DateTime(2020),
       lastDate: DateTime(2040),
+      builder: (context, child) {
+        return Theme(
+          data: ThemeData.light().copyWith(
+            colorScheme: ColorScheme.light(
+              primary: Colors.red.shade800,
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Colors.black,
+            ),
+          ),
+          child: child!,
+        );
+      },
     );
     if (f == null) return;
     setState(() {
@@ -271,80 +429,268 @@ class _FormularioFiestaScreenState extends State<FormularioFiestaScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: Text(_esNueva ? 'Nueva fiesta' : 'Editar fiesta'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'NavarraFest',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            Text(
+              ' • Admin • Fiestas',
+              style: TextStyle(
+                fontWeight: FontWeight.w300,
+                fontSize: 16,
+                color: Colors.white70,
+              ),
+            ),
+          ],
+        ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
         centerTitle: true,
+        elevation: 0,
       ),
       body: _cargando
-          ? const Center(child: CircularProgressIndicator(color: Colors.red))
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                TextField(
-                  controller: _nombreCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre de la fiesta',
-                    prefixIcon: Icon(Icons.celebration),
+          ? Center(child: CircularProgressIndicator(color: Colors.red.shade800))
+          : Center(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.all(16.0),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 500),
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.05),
+                        blurRadius: 15,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<int>(
-                  initialValue: _idMunicipio,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Municipio',
-                    prefixIcon: Icon(Icons.location_city),
-                  ),
-                  items: _municipios
-                      .map(
-                        (m) => DropdownMenuItem<int>(
-                          value: m['id_municipio'],
-                          child: Text(m['nombre_municipio']),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade800,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                      )
-                      .toList(),
-                  onChanged: (v) => setState(() => _idMunicipio = v),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event),
-                  title: Text(
-                    _inicio == null
-                        ? 'Fecha de inicio'
-                        : 'Inicio: ${fechaVer(_inicio!)}',
+                        child: const Icon(
+                          Icons.celebration_rounded,
+                          color: Colors.white,
+                          size: 36,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        _esNueva ? 'Nueva fiesta' : 'Editar fiesta',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _esNueva
+                            ? 'Añade una nueva fiesta al calendario'
+                            : 'Modifica los datos del evento',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey.shade600,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Campo Nombre de la fiesta
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: TextField(
+                          controller: _nombreCtrl,
+                          decoration: InputDecoration(
+                            labelText: 'Nombre de la fiesta',
+                            prefixIcon: Icon(
+                              Icons.celebration_rounded,
+                              color: Colors.red.shade800,
+                              size: 20,
+                            ),
+                            filled: true,
+                            fillColor: Colors.grey.shade100,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: Colors.red.shade800,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Dropdown Municipio
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        child: DropdownButtonFormField<int>(
+                          initialValue: _idMunicipio,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: 'Municipio',
+                            prefixIcon: Icon(
+                              Icons.location_city_rounded,
+                              color: Colors.red.shade800,
+                              size: 20,
+                            ),
+                            filled: true,
+                            fillColor: Colors.grey.shade100,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: Colors.red.shade800,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          items: _municipios
+                              .map(
+                                (m) => DropdownMenuItem<int>(
+                                  value: m['id_municipio'],
+                                  child: Text(m['nombre_municipio']),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) => setState(() => _idMunicipio = v),
+                        ),
+                      ),
+
+                      // Selector Fecha de Inicio
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: ListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                          ),
+                          leading: Icon(
+                            Icons.event_rounded,
+                            color: Colors.red.shade800,
+                            size: 20,
+                          ),
+                          title: Text(
+                            _inicio == null
+                                ? 'Fecha de inicio'
+                                : 'Inicio: ${fechaVer(_inicio!)}',
+                            style: TextStyle(
+                              color: _inicio == null
+                                  ? Colors.grey.shade600
+                                  : Colors.black87,
+                              fontSize: 13,
+                            ),
+                          ),
+                          trailing: Icon(
+                            Icons.calendar_month_rounded,
+                            size: 18,
+                            color: Colors.grey.shade600,
+                          ),
+                          onTap: () => _elegirFecha(true),
+                        ),
+                      ),
+
+                      // Selector Fecha de Fin
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 20),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: ListTile(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                          ),
+                          leading: Icon(
+                            Icons.event_available_rounded,
+                            color: Colors.red.shade800,
+                            size: 20,
+                          ),
+                          title: Text(
+                            _fin == null
+                                ? 'Fecha de fin'
+                                : 'Fin: ${fechaVer(_fin!)}',
+                            style: TextStyle(
+                              color: _fin == null
+                                  ? Colors.grey.shade600
+                                  : Colors.black87,
+                              fontSize: 13,
+                            ),
+                          ),
+                          trailing: Icon(
+                            Icons.calendar_month_rounded,
+                            size: 18,
+                            color: Colors.grey.shade600,
+                          ),
+                          onTap: () => _elegirFecha(false),
+                        ),
+                      ),
+
+                      // Botón Guardar
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.red.shade800,
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          onPressed: _guardando ? null : _guardar,
+                          child: Text(
+                            _guardando ? 'Guardando...' : 'Guardar',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  trailing: const Icon(Icons.calendar_month),
-                  onTap: () => _elegirFecha(true),
                 ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.event_available),
-                  title: Text(
-                    _fin == null ? 'Fecha de fin' : 'Fin: ${fechaVer(_fin!)}',
-                  ),
-                  trailing: const Icon(Icons.calendar_month),
-                  onTap: () => _elegirFecha(false),
-                ),
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.red.shade800,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                  onPressed: _guardando ? null : _guardar,
-                  child: Text(
-                    _guardando ? 'Guardando...' : 'Guardar',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
     );
   }

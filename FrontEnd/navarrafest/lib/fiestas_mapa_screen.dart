@@ -195,8 +195,8 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                     points: puntos,
                     borderColor: const Color(0xFFE51400), // Rojo Navarra
                     borderStrokeWidth: 4,
-                    color: Colors.red.withValues(
-                      alpha: 0.04,
+                    color: Colors.red.withOpacity(
+                      0.04,
                     ), // Sombra tenue interior
                   );
                 }).toList(),
