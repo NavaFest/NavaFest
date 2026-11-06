@@ -19,6 +19,9 @@ class FiestasMapaView extends StatefulWidget {
   final DateTime dia;
   final VoidCallback onChanged;
   final VoidCallback? onSeleccionarFecha;
+  
+  // AÑADIDO: Recibe tu ubicación para el mapa
+  final dynamic miUbicacion;
 
   const FiestasMapaView({
     super.key,
@@ -28,6 +31,7 @@ class FiestasMapaView extends StatefulWidget {
     required this.dia,
     required this.onChanged,
     this.onSeleccionarFecha,
+    this.miUbicacion, // <--- AÑADIDO
   });
 
   @override
@@ -66,10 +70,8 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           final multiPolygonCoords = geometry['coordinates'] as List<dynamic>;
 
           for (final polygonCoords in multiPolygonCoords) {
-            // Tomamos el contorno exterior de cada polígono (índice 0)
             final ring = polygonCoords[0] as List<dynamic>;
             final List<LatLng> puntos = ring.map((coord) {
-              // GeoJSON usa [longitud, latitud] -> LatLng(latitud, longitud)
               return LatLng(
                 (coord[1] as num).toDouble(),
                 (coord[0] as num).toDouble(),
@@ -201,30 +203,55 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                   );
                 }).toList(),
               ),
+            
+            // AÑADIDO: LA CAPA DE MARCADORES QUE AHORA INCLUYE TU PUNTO
             MarkerLayer(
-              markers: ordenados.map((m) {
-                final activo = tieneFiesta(m);
-                final elegido = m.idMunicipio == _seleccionadoId;
-                final color = activo
-                    ? (elegido ? Colors.red.shade900 : _rojo)
-                    : (elegido ? Colors.grey.shade800 : Colors.grey.shade500);
-                final tamano = elegido ? 46.0 : (activo ? 38.0 : 28.0);
-                return Marker(
-                  point: LatLng(m.latitud, m.longitud),
-                  width: 46,
-                  height: 46,
-                  alignment: Alignment.topCenter,
-                  child: GestureDetector(
-                    onTap: () => _seleccionar(m),
-                    child: Icon(
-                      Icons.location_on_rounded,
-                      size: tamano,
-                      color: color,
+              markers: [
+                // 1. Marcadores de los pueblos
+                ...ordenados.map((m) {
+                  final activo = tieneFiesta(m);
+                  final elegido = m.idMunicipio == _seleccionadoId;
+                  final color = activo
+                      ? (elegido ? Colors.red.shade900 : _rojo)
+                      : (elegido ? Colors.grey.shade800 : Colors.grey.shade500);
+                  final tamano = elegido ? 46.0 : (activo ? 38.0 : 28.0);
+                  return Marker(
+                    point: LatLng(m.latitud, m.longitud),
+                    width: 46,
+                    height: 46,
+                    alignment: Alignment.topCenter,
+                    child: GestureDetector(
+                      onTap: () => _seleccionar(m),
+                      child: Icon(
+                        Icons.location_on_rounded,
+                        size: tamano,
+                        color: color,
+                      ),
+                    ),
+                  );
+                }),
+                
+                // 2. Tu marcador azul (si has pulsado el radar)
+                if (widget.miUbicacion != null)
+                  Marker(
+                    point: LatLng(widget.miUbicacion.latitude, widget.miUbicacion.longitude),
+                    width: 20,
+                    height: 20,
+                    alignment: Alignment.center,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.blue,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 3),
+                        boxShadow: const [
+                          BoxShadow(color: Colors.black26, blurRadius: 4, spreadRadius: 1)
+                        ]
+                      ),
                     ),
                   ),
-                );
-              }).toList(),
+              ],
             ),
+            
             RichAttributionWidget(
               attributions: [
                 TextSourceAttribution('OpenStreetMap contributors'),
@@ -233,7 +260,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           ],
         ),
 
-        // 2. BUSCADOR FLOTANTE SUPERIOR (Arriba del todo)
+        // 2. BUSCADOR FLOTANTE SUPERIOR
         Positioned(
           top: 16,
           left: 16,
@@ -244,7 +271,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
+                  color: Colors.black.withOpacity(0.08),
                   blurRadius: 15,
                   offset: const Offset(0, 5),
                 ),
@@ -300,7 +327,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           ),
         ),
 
-        // 3. TARJETA FLOTANTE DE FECHA (Colocada debajo del buscador)
+        // 3. TARJETA FLOTANTE DE FECHA
         Positioned(
           top: 80,
           left: 16,
@@ -317,7 +344,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                 borderRadius: BorderRadius.circular(20),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
+                    color: Colors.black.withOpacity(0.08),
                     blurRadius: 15,
                     offset: const Offset(0, 5),
                   ),
@@ -379,12 +406,12 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           ),
         ),
 
-        // 4. TARJETA INFERIOR FLOTANTE (Subida a bottom: 85 para no solaparse con el botón)
+        // 4. TARJETA INFERIOR FLOTANTE
         if (seleccionado != null)
           Positioned(
             left: 16,
             right: 16,
-            bottom: 105, // <--- Subido para dejar espacio perfecto al botón inferior
+            bottom: 105, 
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {},
@@ -432,7 +459,7 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
+            color: Colors.black.withOpacity(0.08),
             blurRadius: 20,
             offset: const Offset(0, 8),
           ),
