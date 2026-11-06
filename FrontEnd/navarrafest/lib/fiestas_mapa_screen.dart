@@ -3,6 +3,10 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'dart:convert';
+
+import 'package:flutter/services.dart' show rootBundle;
+
 import 'fiesta_card.dart';
 import 'fiesta_item.dart';
 import 'municipio_item.dart';
@@ -36,6 +40,56 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
 
   final MapController _mapController = MapController();
   int? _seleccionadoId;
+  List<List<LatLng>> _poligonosNavarra = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarGeoJsonNavarra();
+  }
+
+  Future<void> _cargarGeoJsonNavarra() async {
+    try {
+      final String jsonString = await rootBundle.loadString(
+        'assets/geo/navarra.geojson',
+      );
+      final Map<String, dynamic> data = json.decode(jsonString);
+
+      final List<List<LatLng>> listaPoligonos = [];
+
+      final features = data['features'] as List<dynamic>?;
+      if (features != null && features.isNotEmpty) {
+        final geometry = features[0]['geometry'] as Map<String, dynamic>;
+        final type = geometry['type'] as String;
+
+        if (type == 'MultiPolygon') {
+          final multiPolygonCoords = geometry['coordinates'] as List<dynamic>;
+
+          for (final polygonCoords in multiPolygonCoords) {
+            // Tomamos el contorno exterior de cada polígono (índice 0)
+            final ring = polygonCoords[0] as List<dynamic>;
+            final List<LatLng> puntos = ring.map((coord) {
+              // GeoJSON usa [longitud, latitud] -> LatLng(latitud, longitud)
+              return LatLng(
+                (coord[1] as num).toDouble(),
+                (coord[0] as num).toDouble(),
+              );
+            }).toList();
+
+            listaPoligonos.add(puntos);
+          }
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _poligonosNavarra = listaPoligonos;
+        });
+      }
+    } catch (e) {
+      print('❌ Error cargando GeoJSON: $e');
+    }
+  }
 
   static String _normalizar(String texto) {
     const origen = 'áàäâéèëêíìïîóòöôúùüûñ';
@@ -119,7 +173,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           options: MapOptions(
             initialCenter: _centroNavarra,
             initialZoom: 8.5,
-            minZoom: 7,
+            minZoom: 8,
             maxZoom: 17,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
@@ -134,6 +188,19 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
               userAgentPackageName: 'com.example.navarrafest',
             ),
+            if (_poligonosNavarra.isNotEmpty)
+              PolygonLayer(
+                polygons: _poligonosNavarra.map((puntos) {
+                  return Polygon(
+                    points: puntos,
+                    borderColor: const Color(0xFFE51400), // Rojo Navarra
+                    borderStrokeWidth: 4,
+                    color: Colors.red.withOpacity(
+                      0.04,
+                    ), // Sombra tenue interior
+                  );
+                }).toList(),
+              ),
             MarkerLayer(
               markers: ordenados.map((m) {
                 final activo = tieneFiesta(m);

@@ -4,7 +4,7 @@ import 'services/admin_service.dart';
 import 'admin_fiestas_screen.dart';
 import 'admin_usuarios_screen.dart';
 
-// Panel administrador moderno, limpio y con métricas reales
+// Panel administrador modernizado y profesional
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
 
@@ -24,7 +24,6 @@ class _AdminScreenState extends State<AdminScreen> {
     _cargarDatos();
   }
 
-  // Método que llama a vuestro servicio limpio en frontend
   Future<void> _cargarDatos() async {
     setState(() => _isLoading = true);
 
@@ -49,9 +48,22 @@ class _AdminScreenState extends State<AdminScreen> {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
-        title: const Text(
-          'Panel de Administración',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'NavarraFest',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            Text(
+              ' • Admin',
+              style: TextStyle(
+                fontWeight: FontWeight.w300,
+                fontSize: 16,
+                color: Colors.white70,
+              ),
+            ),
+          ],
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -69,7 +81,7 @@ class _AdminScreenState extends State<AdminScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Cabecera superior roja corporativa
+              // Banner superior corporativo estilizado
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -81,9 +93,9 @@ class _AdminScreenState extends State<AdminScreen> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.red.withOpacity(0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
+                      color: Colors.red.withOpacity(0.25),
+                      blurRadius: 10,
+                      offset: const Offset(0, 5),
                     ),
                   ],
                 ),
@@ -98,7 +110,7 @@ class _AdminScreenState extends State<AdminScreen> {
                       child: const Icon(
                         Icons.admin_panel_settings_rounded,
                         color: Colors.white,
-                        size: 32,
+                        size: 28,
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -107,19 +119,19 @@ class _AdminScreenState extends State<AdminScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Gestión General',
+                            'Panel de Administración',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: 18,
+                              fontSize: 17,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          SizedBox(height: 4),
+                          SizedBox(height: 3),
                           Text(
-                            'Control total sobre los accesos, usuarios y eventos de la aplicación.',
+                            'Control general de usuarios, eventos y municipios.',
                             style: TextStyle(
                               color: Colors.white70,
-                              fontSize: 13,
+                              fontSize: 12,
                             ),
                           ),
                         ],
@@ -130,13 +142,13 @@ class _AdminScreenState extends State<AdminScreen> {
               ),
               const SizedBox(height: 24),
 
-              // Resumen de la Base de Datos (Métricas Reales)
+              // Resumen de la Base de Datos (Mejorado visualmente)
               const Text(
                 'Resumen de la Base de Datos',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: Colors.black54,
                 ),
               ),
               const SizedBox(height: 12),
@@ -146,7 +158,7 @@ class _AdminScreenState extends State<AdminScreen> {
                     child: _buildStatCard(
                       'Usuarios',
                       _isLoading ? '...' : '$_totalUsuarios',
-                      Icons.people_outline_rounded,
+                      Icons.people_alt_rounded,
                       Colors.blue.shade700,
                       Colors.blue.shade50,
                     ),
@@ -156,7 +168,7 @@ class _AdminScreenState extends State<AdminScreen> {
                     child: _buildStatCard(
                       'Fiestas',
                       _isLoading ? '...' : '$_totalFiestas',
-                      Icons.celebration_outlined,
+                      Icons.celebration_rounded,
                       Colors.orange.shade800,
                       Colors.orange.shade50,
                     ),
@@ -179,9 +191,9 @@ class _AdminScreenState extends State<AdminScreen> {
               const Text(
                 'Opciones de gestión',
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Colors.black87,
+                  color: Colors.black54,
                 ),
               ),
               const SizedBox(height: 12),
@@ -207,7 +219,7 @@ class _AdminScreenState extends State<AdminScreen> {
     );
   }
 
-  // Tarjeta individual de estadística
+  // Tarjeta de estadística individual optimizada y clara
   Widget _buildStatCard(
     String titulo,
     String valor,
@@ -216,44 +228,46 @@ class _AdminScreenState extends State<AdminScreen> {
     Color colorFondo,
   ) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 10),
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200, width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withOpacity(0.02),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: colorFondo,
-              borderRadius: BorderRadius.circular(12),
+              shape: BoxShape.circle,
             ),
             child: Icon(icono, color: colorIcono, size: 22),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
             valor,
             style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
               color: Colors.black87,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             titulo,
             style: TextStyle(
               fontSize: 12,
               color: Colors.grey.shade600,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
             overflow: TextOverflow.ellipsis,
           ),
@@ -276,9 +290,9 @@ class _AdminScreenState extends State<AdminScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withOpacity(0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -301,7 +315,7 @@ class _AdminScreenState extends State<AdminScreen> {
                     color: Colors.red.shade50,
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icono, size: 28, color: Colors.red.shade800),
+                  child: Icon(icono, size: 26, color: Colors.red.shade800),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -311,16 +325,16 @@ class _AdminScreenState extends State<AdminScreen> {
                       Text(
                         titulo,
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 15,
                           fontWeight: FontWeight.bold,
                           color: Colors.black87,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         subtitulo,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12,
                           color: Colors.grey.shade600,
                         ),
                       ),
@@ -335,7 +349,7 @@ class _AdminScreenState extends State<AdminScreen> {
                   ),
                   child: const Icon(
                     Icons.arrow_forward_ios_rounded,
-                    size: 14,
+                    size: 12,
                     color: Colors.grey,
                   ),
                 ),
@@ -359,7 +373,6 @@ void mostrarAviso(BuildContext context, String texto, {bool ok = true}) {
   );
 }
 
-// Confirmar borrado
 Future<bool> confirmarBorrado(
   BuildContext context,
   String titulo,
