@@ -619,6 +619,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                               fiesta: _fiestasReales[index],
                               dia: _fechaSeleccionada,
                               onChanged: _refrescar,
+                              miUbicacion: _miUbicacion,
                             );
                           },
                         ),
