@@ -7,7 +7,6 @@ import 'package:navarrafest/services/api_service.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
-// IMPORT GEOLOCATOR
 import 'package:geolocator/geolocator.dart';
 
 import 'settings_screen.dart';

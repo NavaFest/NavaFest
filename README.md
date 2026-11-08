@@ -1,4 +1,4 @@
-# 🎊 NavarraFest
+# 🎊 NavarraFest🔴⚪
 
 **NavarraFest** es la aplicación móvil definitiva para descubrir, localizar y organizar tus visitas a las fiestas patronales de todos los municipios de Navarra. 
 
