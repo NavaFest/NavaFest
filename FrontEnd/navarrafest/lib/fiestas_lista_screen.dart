@@ -24,8 +24,8 @@ class ListaFiestasScreen extends StatefulWidget {
 }
 
 class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
-  DateTime _fechaSeleccionada = DateTime.now();
-  Position? _miUbicacion; // <--- VARIABLE AÑADIDA
+  DateTime _fechaSeleccionada = DateTime(2027, 1, 1);  //= DateTime.now();
+  Position? _miUbicacion; 
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
@@ -45,6 +45,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     initializeDateFormatting('es_ES', null);
     _cargarTodasLasFiestas();
     _cargarMunicipios();
+//    _obtenerUbicacionActual();
   }
 
   Future<void> _cargarMunicipios() async {
@@ -148,6 +149,33 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
       _fechaSeleccionada = fecha;
       _fiestasReales = listaFiltrada;
     });
+
+    _ordenarLista();
+  }
+
+  void _ordenarLista() {
+    if (_fiestasReales.isEmpty) return;
+
+    setState(() {
+      if (_miUbicacion != null) {
+        // 1. SI TENEMOS GPS: Ordenar por cercanía (MVP 3)
+        _fiestasReales.sort((a, b) {
+          double distA = Geolocator.distanceBetween(
+            _miUbicacion!.latitude, _miUbicacion!.longitude,
+            a.latitud, a.longitud,
+          );
+          double distB = Geolocator.distanceBetween(
+            _miUbicacion!.latitude, _miUbicacion!.longitude,
+            b.latitud, b.longitud,
+          );
+          return distA.compareTo(distB);
+        });
+      } else {
+        // 2. SI NO HAY GPS: Ordenar alfabéticamente por municipio
+        _fiestasReales.sort((a, b) => 
+            a.nombreMunicipio.compareTo(b.nombreMunicipio));
+      }
+    });
   }
 
   void _refrescar() {
@@ -176,6 +204,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                 const SizedBox(height: 12),
                 TableCalendar(
                   locale: 'es_ES',
+                  startingDayOfWeek: StartingDayOfWeek.monday,
                   firstDay: DateTime(2025, 1, 1),
                   lastDay: DateTime(2030, 12, 31),
                   focusedDay: focusedDay,
@@ -386,8 +415,9 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     if (mounted) {
       setState(() {
         _miUbicacion = position;
-        _vistaMapa = true; 
       });
+
+      _ordenarLista();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Ubicación obtenida: ${position.latitude}, ${position.longitude}'),
@@ -589,6 +619,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                               fiesta: _fiestasReales[index],
                               dia: _fechaSeleccionada,
                               onChanged: _refrescar,
+                              miUbicacion: _miUbicacion,
                             );
                           },
                         ),
