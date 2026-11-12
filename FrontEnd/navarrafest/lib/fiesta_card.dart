@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:navarrafest/services/api_service.dart';
-import 'package:geolocator/geolocator.dart'; 
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'fiesta_item.dart';
 
 //google maps link personalizado
@@ -174,12 +175,14 @@ class FiestaCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           // 2. AÑADIMOS EL TEXTO DE LOS KILÓMETROS
-                          Text(
-                            '${fiesta.nombreMunicipio}$distanciaTexto',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.grey.shade800,
+                          Expanded(
+                            child: Text(
+                              '${fiesta.nombreMunicipio}$distanciaTexto',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade800,
+                              ),
                             ),
                           ),
                         ],
