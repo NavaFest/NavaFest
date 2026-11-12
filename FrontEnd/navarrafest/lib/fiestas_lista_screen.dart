@@ -483,7 +483,8 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           dia: _fechaSeleccionada,
           onChanged: _refrescar,
           onSeleccionarFecha: () => _seleccionarFecha(context),
-          miUbicacion: _miUbicacion, // <--- PASAMOS TU UBICACIÓN AL MAPA
+          miUbicacion: _miUbicacion,
+          rutasPorMunicipio: _rutasPorMunicipio,
         ),
         if (_cargando)
           const Positioned(

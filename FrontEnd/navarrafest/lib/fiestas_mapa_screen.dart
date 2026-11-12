@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:navarrafest/services/api_service.dart';
 
 import 'dart:convert';
 
@@ -20,8 +21,8 @@ class FiestasMapaView extends StatefulWidget {
   final VoidCallback onChanged;
   final VoidCallback? onSeleccionarFecha;
   
-  // AÑADIDO: Recibe tu ubicación para el mapa
   final dynamic miUbicacion;
+  final Map<int, RutaInfo> rutasPorMunicipio;
 
   const FiestasMapaView({
     super.key,
@@ -31,7 +32,8 @@ class FiestasMapaView extends StatefulWidget {
     required this.dia,
     required this.onChanged,
     this.onSeleccionarFecha,
-    this.miUbicacion, // <--- AÑADIDO
+    this.miUbicacion,
+    this.rutasPorMunicipio = const {},
   });
 
   @override
@@ -420,6 +422,8 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                       fiesta: fiestaSeleccionada,
                       dia: widget.dia,
                       margin: EdgeInsets.zero,
+                      miUbicacion: widget.miUbicacion,
+                      rutaCarretera: widget.rutasPorMunicipio[fiestaSeleccionada.idMunicipio],
                       onChanged: () {
                         widget.onChanged();
                         if (mounted) setState(() {});
