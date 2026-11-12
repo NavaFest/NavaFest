@@ -33,7 +33,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
-  // MODAL MODERNO CON 6 BLOQUES INDEPENDIENTES
+  // MODAL MODERNO CON 6 BLOQUES INDEPENDIENTES Y LLAMADA UNIFICADA
   void _mostrarDialogoCodigoVerificacion(
     String email,
     String usuario,
@@ -222,74 +222,51 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           }
 
                           try {
+                            // LLAMADA ÚNICA AL ENDPOINT UNIFICADO DE VERIFICACIÓN Y REGISTRO
                             final respuestaVerificacion = await http.post(
                               Uri.parse(
-                                'https://navafest.onrender.com/auth/verificar-codigo',
+                                'https://navafest.onrender.com/auth/verificar-y-registrar',
                               ),
                               headers: {'Content-Type': 'application/json'},
                               body: jsonEncode({
                                 'email': email,
                                 'codigo': codigoIngresado,
+                                'nombre_usuario': usuario,
+                                'contrasena': contrasena,
+                                'nombre': nombre,
+                                'apellido1': apellido1,
+                                'apellido2': apellido2.isNotEmpty
+                                    ? apellido2
+                                    : null,
+                                'sexo': sexo,
+                                'fecha_nacimiento': fechaNacimiento,
                               }),
                             );
 
-                            if (respuestaVerificacion.statusCode == 200) {
-                              Navigator.of(context).pop();
+                            if (respuestaVerificacion.statusCode == 200 ||
+                                respuestaVerificacion.statusCode == 201) {
+                              Navigator.of(context).pop(); // Cierra el modal
 
-                              final respuestaRegistro = await http.post(
-                                Uri.parse(
-                                  'https://navafest.onrender.com/auth/registro',
-                                ),
-                                headers: {'Content-Type': 'application/json'},
-                                body: jsonEncode({
-                                  'nombre_usuario': usuario,
-                                  'email': email,
-                                  'contrasena': contrasena,
-                                  'nombre': nombre,
-                                  'apellido1': apellido1,
-                                  'apellido2': apellido2.isNotEmpty
-                                      ? apellido2
-                                      : null,
-                                  'sexo': sexo,
-                                  'fecha_nacimiento': fechaNacimiento,
-                                }),
-                              );
-
-                              if (respuestaRegistro.statusCode == 200 ||
-                                  respuestaRegistro.statusCode == 201) {
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        '¡Cuenta creada y verificada con éxito! 🎉',
-                                      ),
-                                      backgroundColor: Colors.green,
-                                    ),
-                                  );
-                                  Navigator.pop(context);
-                                }
-                              } else {
-                                final errorData = jsonDecode(
-                                  respuestaRegistro.body,
-                                );
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        errorData['detail'] ??
-                                            'Error al registrar el usuario.',
-                                      ),
-                                      backgroundColor: Colors.red,
-                                    ),
-                                  );
-                                }
-                              }
-                            } else {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                     content: Text(
-                                      'El código de verificación es incorrecto.',
+                                      '¡Cuenta creada y verificada con éxito! 🎉',
+                                    ),
+                                    backgroundColor: Colors.green,
+                                  ),
+                                );
+                                Navigator.pop(context); // Vuelve al Login
+                              }
+                            } else {
+                              final errorData = jsonDecode(
+                                respuestaVerificacion.body,
+                              );
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      errorData['detail'] ?? 'El código de verificación es incorrecto.',
                                     ),
                                     backgroundColor: Colors.red,
                                   ),
@@ -351,9 +328,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(
-        0xFFF8F9FA,
-      ), // Fondo general limpio y moderno
+      backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: const Text('NavarraFest'),
         backgroundColor: Colors.red.shade800,
@@ -365,15 +340,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Container(
-            constraints: const BoxConstraints(
-              maxWidth: 500,
-            ), // Ancho máximo profesional estilo tarjeta
+            constraints: const BoxConstraints(maxWidth: 500),
             padding: const EdgeInsets.all(32.0),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(
-                24,
-              ), // Bordes redondeados idénticos al login
+              borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.06),
@@ -385,7 +356,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Logo o Icono superior moderno
                 Center(
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(16),
