@@ -3,7 +3,7 @@ import time
 from typing import List, Dict, Tuple
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-import httpx
+import requests
 
 router = APIRouter(prefix="/rutas", tags=["Rutas"])
 
@@ -77,8 +77,10 @@ async def calcular_distancias_carretera(datos: SolicitudDistancias):
         "Content-Type": "application/json",
     }
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.post(ORS_MATRIX_URL, json=payload, headers=headers)
+    try:
+        resp = requests.post(ORS_MATRIX_URL, json=payload, headers=headers, timeout=10)
+    except requests.RequestException as e:
+        raise HTTPException(status_code=502, detail=f"Error conectando con ORS: {str(e)}")
 
     if resp.status_code != 200:
         raise HTTPException(
