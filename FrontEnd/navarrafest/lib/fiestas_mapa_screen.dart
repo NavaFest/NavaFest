@@ -427,6 +427,8 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                     )
                   : _MunicipioSinFiestaCard(
                       nombre: seleccionado.nombreMunicipio,
+                      latitud: seleccionado.latitud,
+                      longitud: seleccionado.longitud,
                       dia: widget.dia,
                       fiestas: fiestasDeOtrasFechas,
                     ),
@@ -440,11 +442,15 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
 /// Tarjeta flotante para un municipio sin fiesta el día seleccionado
 class _MunicipioSinFiestaCard extends StatelessWidget {
   final String nombre;
+  final double latitud;
+  final double longitud;
   final DateTime dia;
   final List<FiestaItem> fiestas;
 
   const _MunicipioSinFiestaCard({
     required this.nombre,
+    required this.latitud,
+    required this.longitud,
     required this.dia,
     required this.fiestas,
   });
@@ -489,6 +495,8 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                // boton coche como llegar
+                BotonComoLlegar(latitud: latitud, longitud: longitud),
               ],
             ),
             const SizedBox(height: 10),

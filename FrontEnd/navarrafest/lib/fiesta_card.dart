@@ -1,9 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:navarrafest/services/api_service.dart';
-import 'package:geolocator/geolocator.dart'; // <--- Añadido para poder calcular distancias
-
+import 'package:geolocator/geolocator.dart'; 
+import 'package:url_launcher/url_launcher.dart';
 import 'fiesta_item.dart';
+
+//google maps link personalizado
+Future<void> abrirRuta(BuildContext context, double lat, double lon) async {
+  final url = Uri.parse(
+    'https://www.google.com/maps/dir/?api=1'
+    '&destination=$lat,$lon'
+    '&travelmode=driving',
+  );
+
+  bool ok = false;
+  try {
+    ok = await launchUrl(url, mode: LaunchMode.externalApplication);
+  } catch (e) {
+    ok = false;
+  }
+
+  if (!ok && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('No se pudo abrir Google Maps')),
+    );
+  }
+}
+
+//boton coche con el texto "Cómo llegar" debajo
+class BotonComoLlegar extends StatelessWidget {
+  final double latitud;
+  final double longitud;
+
+  const BotonComoLlegar({
+    super.key,
+    required this.latitud,
+    required this.longitud,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => abrirRuta(context, latitud, longitud),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.directions_car, color: Color(0xFFE51400)),
+            SizedBox(height: 2),
+            Text(
+              'Cómo llegar',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFFE51400),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Tarjeta de una fiesta. La usan tanto la vista de lista como la de mapa.
 class FiestaCard extends StatelessWidget {
@@ -118,6 +178,12 @@ class FiestaCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                // boton coche como llegar
+                if (fiesta.latitud != 0.0)
+                  BotonComoLlegar(
+                    latitud: fiesta.latitud,
+                    longitud: fiesta.longitud,
+                  ),
               ],
             ),
             const SizedBox(height: 10),
