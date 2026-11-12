@@ -44,7 +44,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     initializeDateFormatting('es_ES', null);
     _cargarTodasLasFiestas();
     _cargarMunicipios();
-//    _obtenerUbicacionActual();
+    _obtenerUbicacionActual();
   }
 
   Future<void> _cargarMunicipios() async {
@@ -417,12 +417,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
       });
 
       _ordenarLista();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Ubicación obtenida: ${position.latitude}, ${position.longitude}'),
-          backgroundColor: Colors.green,
-        )
-      );
     }
   }
 
@@ -521,11 +515,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         elevation: 0,
         centerTitle: true,
         actions: [
-          // AÑADIDO: BOTÓN DE RADAR EN LA ESQUINA SUPERIOR
-          IconButton(
-            icon: const Icon(Icons.my_location, color: Colors.white),
-            onPressed: _obtenerUbicacionActual,
-          ),
           Padding(
             padding: const EdgeInsets.only(right: 12.0),
             child: Center(
