@@ -652,13 +652,15 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                           ),
                           itemCount: _fiestasReales.length,
                           itemBuilder: (context, index) {
+                            final fiesta = _fiestasReales[index];
                             return FiestaCard(
-                              fiesta: _fiestasReales[index],
+                              fiesta: fiesta,
                               dia: _fechaSeleccionada,
                               onChanged: _refrescar,
                               miUbicacion: _miUbicacion,
-                              rutaCarretera: _rutasPorMunicipio[
-                                  _fiestasReales[index].idMunicipio],
+                              rutaCarretera:
+                                  _rutasPorMunicipio[fiesta
+                                      .idMunicipio],
                             );
                           },
                         ),
