@@ -7,7 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class Sesion {
   static String? token;
-  static String? rol; 
+  static String? rol;
+}
+
+class RutaInfo {
+  final double km;
+  final int minutos;
+
+  RutaInfo({required this.km, required this.minutos});
 }
 
 class ApiService {
@@ -287,8 +294,9 @@ class ApiService {
     } catch (e) {
       print('❌ Error de conexión al obtener municipios: $e');
       return null;
-      }
     }
+  }
+
   // Petición para solicitar el envío del código de 6 dígitos al correo
   static Future<bool> solicitarCodigoVerificacion(String email) async {
     try {
@@ -340,6 +348,56 @@ class ApiService {
     } catch (e) {
       print('❌ Error de conexión al obtener todas las fiestas: $e');
       return null;
+    }
+  }
+
+  // OBTENER DISTANCIAS Y TIEMPOS POR CARRETERA (POST /rutas/distancias)
+  static Future<Map<int, RutaInfo>> obtenerDistanciasCarretera({
+    required double origenLat,
+    required double origenLon,
+    required List<Map<String, dynamic>> destinos,
+  }) async {
+    try {
+      final url = Uri.parse('$baseUrl/rutas/distancias');
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          if (Sesion.token != null && Sesion.token!.isNotEmpty)
+            'Authorization': 'Bearer ${Sesion.token}',
+        },
+        body: jsonEncode({
+          'origen_lat': origenLat,
+          'origen_lon': origenLon,
+          'destinos': destinos,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
+        final Map<String, dynamic> rawResultados = data['resultados'] ?? {};
+        final Map<int, RutaInfo> mapaRutas = {};
+
+        rawResultados.forEach((key, value) {
+          final idMuni = int.tryParse(key);
+          if (idMuni != null && value != null) {
+            mapaRutas[idMuni] = RutaInfo(
+              km: (value['km'] as num).toDouble(),
+              minutos: (value['minutos'] as num).toInt(),
+            );
+          }
+        });
+
+        return mapaRutas;
+      } else {
+        print(
+          '❌ Error calculando rutas: ${response.statusCode} ${response.body}',
+        );
+        return {};
+      }
+    } catch (e) {
+      print('❌ Error de conexión al calcular rutas: $e');
+      return {};
     }
   }
 }
