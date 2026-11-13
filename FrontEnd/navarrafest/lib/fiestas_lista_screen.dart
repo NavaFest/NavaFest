@@ -5,6 +5,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:navarrafest/services/api_service.dart';
 
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 
 import 'package:geolocator/geolocator.dart';
@@ -23,8 +24,8 @@ class ListaFiestasScreen extends StatefulWidget {
 }
 
 class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
-  DateTime _fechaSeleccionada = DateTime(2027, 1, 1);  //= DateTime.now();
-  Position? _miUbicacion; 
+  DateTime _fechaSeleccionada = DateTime(2027, 1, 1); //= DateTime.now();
+  Position? _miUbicacion;
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
@@ -160,19 +161,24 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         // 1. SI TENEMOS GPS: Ordenar por cercanía (MVP 3)
         _fiestasReales.sort((a, b) {
           double distA = Geolocator.distanceBetween(
-            _miUbicacion!.latitude, _miUbicacion!.longitude,
-            a.latitud, a.longitud,
+            _miUbicacion!.latitude,
+            _miUbicacion!.longitude,
+            a.latitud,
+            a.longitud,
           );
           double distB = Geolocator.distanceBetween(
-            _miUbicacion!.latitude, _miUbicacion!.longitude,
-            b.latitud, b.longitud,
+            _miUbicacion!.latitude,
+            _miUbicacion!.longitude,
+            b.latitud,
+            b.longitud,
           );
           return distA.compareTo(distB);
         });
       } else {
         // 2. SI NO HAY GPS: Ordenar alfabéticamente por municipio
-        _fiestasReales.sort((a, b) => 
-            a.nombreMunicipio.compareTo(b.nombreMunicipio));
+        _fiestasReales.sort(
+          (a, b) => a.nombreMunicipio.compareTo(b.nombreMunicipio),
+        );
       }
     });
   }
@@ -400,17 +406,17 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         return;
       }
     }
-    
+
     if (permission == LocationPermission.deniedForever) {
       print('❌ Permisos denegados permanentemente.');
       return;
-    } 
+    }
 
     print('Buscando señal GPS...');
     Position position = await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.high
+      desiredAccuracy: LocationAccuracy.high,
     );
-    
+
     if (mounted) {
       setState(() {
         _miUbicacion = position;
@@ -477,7 +483,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
             ),
           ),
         Positioned(
-          bottom: 16,
+          bottom: 96,
           left: 0,
           right: 0,
           child: _construirBotonCambioVista(),
@@ -514,105 +520,88 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12.0),
-            child: Center(
-              child: Material(
-                color: Colors.transparent,
-                child: Ink(
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    shape: BoxShape.circle,
-                  ),
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.person_outline_rounded,
-                      color: Colors.white,
-                    ),
-                    splashRadius: 24,
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              AjustesScreen(fiestasConfirmadas: []),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
       body: _vistaMapa
           ? _construirMapa()
-          : Column(
+          : Stack(
               children: [
-                _construirTarjetaFecha(fechaFormateada),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20.0,
-                    vertical: 4.0,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Municipios con fiestas (${_fiestasReales.length})',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                // 1. Contenido principal de la lista (Columna con la fecha y el ListView)
+                Column(
+                  children: [
+                    _construirTarjetaFecha(fechaFormateada),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20.0,
+                        vertical: 4.0,
+                      ),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Municipios con fiestas (${_fiestasReales.length})',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.black87,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                Expanded(
-                  child: _cargando
-                      ? Center(
-                          child: CircularProgressIndicator(
-                            color: Colors.red.shade800,
-                          ),
-                        )
-                      : _error != null
-                      ? Center(
-                          child: Text(
-                            _error!,
-                            style: const TextStyle(
-                              color: Colors.red,
-                              fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: _cargando
+                          ? Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.red.shade800,
+                              ),
+                            )
+                          : _error != null
+                          ? Center(
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            )
+                          : _fiestasReales.isEmpty
+                          ? Center(
+                              child: Text(
+                                'No hay festividades registradas para esta fecha.',
+                                style: TextStyle(
+                                  color: Colors.grey[600],
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                            )
+                          : ListView.builder(
+                              // Padding inferior grande para que los elementos no queden ocultos tras el botón flotante
+                              padding: const EdgeInsets.fromLTRB(
+                                16.0,
+                                8.0,
+                                16.0,
+                                100.0,
+                              ),
+                              itemCount: _fiestasReales.length,
+                              itemBuilder: (context, index) {
+                                return FiestaCard(
+                                  fiesta: _fiestasReales[index],
+                                  dia: _fechaSeleccionada,
+                                  onChanged: _refrescar,
+                                  miUbicacion: _miUbicacion,
+                                );
+                              },
                             ),
-                          ),
-                        )
-                      : _fiestasReales.isEmpty
-                      ? Center(
-                          child: Text(
-                            'No hay festividades registradas para esta fecha.',
-                            style: TextStyle(
-                              color: Colors.grey[600],
-                              fontStyle: FontStyle.italic,
-                            ),
-                          ),
-                        )
-                      : ListView.builder(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16.0,
-                            vertical: 8.0,
-                          ),
-                          itemCount: _fiestasReales.length,
-                          itemBuilder: (context, index) {
-                            return FiestaCard(
-                              fiesta: _fiestasReales[index],
-                              dia: _fechaSeleccionada,
-                              onChanged: _refrescar,
-                              miUbicacion: _miUbicacion,
-                            );
-                          },
-                        ),
+                    ),
+                  ],
                 ),
-                _construirBotonCambioVista(),
+
+                // 2. Botón flotante posicionado justo encima de la píldora inferior
+                Positioned(
+                  bottom: 96,
+                  left: 0,
+                  right: 0,
+                  child: _construirBotonCambioVista(),
+                ),
               ],
             ),
     );
