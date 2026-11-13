@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
 
+import 'main_navegacion_screen.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -176,9 +178,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
                                 if (exito) {
                                   if (context.mounted) {
-                                    Navigator.pushReplacementNamed(
+                                    Navigator.pushReplacement(
                                       context,
-                                      '/festividades',
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            const MainNavigationScreen(),
+                                      ),
                                     );
                                   }
                                 } else {

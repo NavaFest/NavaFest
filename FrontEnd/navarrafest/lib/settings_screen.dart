@@ -4,15 +4,13 @@ import 'package:navarrafest/services/api_service.dart';
 import 'admin_screen.dart';
 
 class AjustesScreen extends StatefulWidget {
-  final List fiestasConfirmadas;
-  const AjustesScreen({super.key, required this.fiestasConfirmadas});
+  const AjustesScreen({super.key, required List<dynamic> fiestasConfirmadas});
 
   @override
   State<AjustesScreen> createState() => _AjustesScreenState();
 }
 
 class _AjustesScreenState extends State<AjustesScreen> {
-  List _misFiestas = [];
   bool _cargando = true;
   bool _editandoPerfil = false;
 
@@ -30,26 +28,27 @@ class _AjustesScreenState extends State<AjustesScreen> {
   @override
   void initState() {
     super.initState();
-    _cargarDatosIniciales();
+    _cargarDatosPerfil();
   }
 
-  Future<void> _cargarDatosIniciales() async {
+  Future<void> _cargarDatosPerfil() async {
     final perfil = await ApiService.obtenerMiPerfil();
-    final asistencias = await ApiService.obtenerMisAsistencias();
 
     if (perfil != null) {
       Sesion.rol = perfil['rol'];
-      setState(() {
-        _nombreController.text = perfil['nombre'] ?? '';
-        _apellidosController.text =
-            '${perfil['apellido1'] ?? ''} ${perfil['apellido2'] ?? ''}'.trim();
-        _emailController.text = perfil['email'] ?? '';
-        _usernameController.text = perfil['nombre_usuario'] ?? '';
-        _misFiestas = asistencias;
-        _cargando = false;
-      });
+      if (mounted) {
+        setState(() {
+          _nombreController.text = perfil['nombre'] ?? '';
+          _apellidosController.text =
+              '${perfil['apellido1'] ?? ''} ${perfil['apellido2'] ?? ''}'
+                  .trim();
+          _emailController.text = perfil['email'] ?? '';
+          _usernameController.text = perfil['nombre_usuario'] ?? '';
+          _cargando = false;
+        });
+      }
     } else {
-      if (context.mounted) _cerrarSesion();
+      if (mounted) _cerrarSesion();
     }
   }
 
@@ -70,7 +69,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
     if (exito) {
       setState(() => _editandoPerfil = false);
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Perfil actualizado correctamente.'),
@@ -79,7 +78,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
         );
       }
     } else {
-      if (context.mounted) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Error. Usuario/Email en uso.'),
@@ -280,22 +279,9 @@ class _AjustesScreenState extends State<AjustesScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'NavarraFest',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            Text(
-              ' • Perfil y Ajustes',
-              style: TextStyle(
-                fontWeight: FontWeight.w300,
-                fontSize: 16,
-                color: Colors.white70,
-              ),
-            ),
-          ],
+        title: const Text(
+          'Perfil y Ajustes',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -354,113 +340,6 @@ class _AjustesScreenState extends State<AjustesScreen> {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // ESTADÍSTICAS Y FIESTAS
-                Container(
-                  padding: const EdgeInsets.all(24.0),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 15,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.bar_chart_rounded,
-                            color: Colors.red.shade800,
-                          ),
-                          const SizedBox(width: 10),
-                          const Text(
-                            'Mis Estadísticas de Fiestas',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 16.0),
-                        child: Divider(height: 1, color: Colors.grey),
-                      ),
-                      Center(
-                        child: _buildStatBox(
-                          count: _misFiestas.length.toString(),
-                          label: 'Fiestas anotadas',
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'Listado de festividades confirmadas:',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      _misFiestas.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(
-                                vertical: 8.0,
-                              ),
-                              child: Text(
-                                'Aún no has confirmado asistencia a ninguna fiesta.',
-                                style: TextStyle(
-                                  color: Colors.grey[600],
-                                  fontStyle: FontStyle.italic,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            )
-                          : Column(
-                              children: _misFiestas
-                                  .map(
-                                    (fiesta) => Container(
-                                      margin: const EdgeInsets.only(bottom: 8),
-                                      decoration: BoxDecoration(
-                                        color: Colors.grey.shade50,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: ListTile(
-                                        leading: Icon(
-                                          Icons.check_circle_rounded,
-                                          color: Colors.green.shade600,
-                                        ),
-                                        title: Text(
-                                          fiesta['nombre'] ?? '',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                        subtitle: Text(
-                                          fiesta['fecha'] ?? '',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey[600],
-                                          ),
-                                        ),
-                                        dense: true,
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
                     ],
                   ),
                 ),
@@ -763,38 +642,6 @@ class _AjustesScreenState extends State<AjustesScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildStatBox({required String count, required String label}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.red.shade50,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.red.shade200),
-      ),
-      child: Column(
-        children: [
-          Text(
-            count,
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
-              color: Colors.red.shade800,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              color: Colors.grey[700],
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
       ),
     );
   }
