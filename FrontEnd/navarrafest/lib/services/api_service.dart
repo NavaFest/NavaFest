@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'dart:convert';
 
@@ -19,7 +20,7 @@ class RutaInfo {
 
 class ApiService {
   static const String baseUrl = 'https://navafest.onrender.com';
-
+  static final supabase = Supabase.instance.client;
   // INICIAR SESIÓN (POST)
   static Future<bool> login(String usuario, String contrasena) async {
     try {
@@ -238,6 +239,7 @@ class ApiService {
 
       return response.statusCode == 200;
     } catch (e) {
+      print('Error al editar perfil: $e');
       return false;
     }
   }
@@ -399,6 +401,46 @@ class ApiService {
       print('❌ Error de conexión al calcular rutas: $e');
       return {};
     }
+  }
+
+  // --- 1. SUBIR AVATAR A SUPABASE STORAGE ---
+  static Future<String?> subirAvatar(
+    dynamic imageFile,
+    String idUsuario,
+  ) async {
+    try {
+      final fileName =
+          'avatar_$idUsuario${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+      // Leemos los bytes del archivo (compatible con XFile de image_picker)
+      final bytes = await imageFile.readAsBytes();
+
+      // Subimos el archivo al bucket 'avatars'
+      await supabase.storage
+          .from('avatars')
+          .uploadBinary(
+            fileName,
+            bytes,
+            fileOptions: const FileOptions(upsert: true),
+          );
+
+      // Obtenemos y devolvemos la URL pública del archivo subido
+      final imageUrl = supabase.storage.from('avatars').getPublicUrl(fileName);
+      return imageUrl;
+    } catch (e) {
+      print('❌ Error al subir el avatar a Supabase: $e');
+      return null;
+    }
+  }
+
+  // --- 2. ACTUALIZAR URL DEL AVATAR EN EL BACKEND ---
+  static Future<bool> actualizarAvatarUrl(String avatarUrl) async {
+    return await editarPerfil({'avatar_url': avatarUrl});
+  }
+
+  // --- 3. ELIMINAR FOTO DE PERFIL ---
+  static Future<bool> eliminarAvatar() async {
+    return await editarPerfil({'avatar_url': null});
   }
 }
 //
