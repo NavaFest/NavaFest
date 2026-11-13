@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'admin_screen.dart';
 
@@ -13,6 +16,7 @@ class AjustesScreen extends StatefulWidget {
 class _AjustesScreenState extends State<AjustesScreen> {
   bool _cargando = true;
   bool _editandoPerfil = false;
+  String? _avatarUrl;
 
   final TextEditingController _nombreController = TextEditingController();
   final TextEditingController _apellidosController = TextEditingController();
@@ -44,6 +48,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                   .trim();
           _emailController.text = perfil['email'] ?? '';
           _usernameController.text = perfil['nombre_usuario'] ?? '';
+          _avatarUrl = perfil['avatar_url'];
           _cargando = false;
         });
       }
@@ -83,6 +88,54 @@ class _AjustesScreenState extends State<AjustesScreen> {
           SnackBar(
             content: const Text('Error. Usuario/Email en uso.'),
             backgroundColor: Colors.red.shade800,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _enviarCorreoSoporte() async {
+    final String destinatario = 'navarrafest@gmail.com';
+    final String asunto = Uri.encodeComponent(
+      "Añadir o corregir fiesta en NavarraFest",
+    );
+    final String cuerpo = Uri.encodeComponent(
+      "Hola, me gustaría aportar la siguiente información para las fiestas de mi localidad:",
+    );
+
+    Uri emailUrl;
+
+    if (kIsWeb) {
+      emailUrl = Uri.parse(
+        'https://mail.google.com/mail/?view=cm&fs=1&to=$destinatario&su=$asunto&body=$cuerpo',
+      );
+    } else {
+      emailUrl = Uri(
+        scheme: 'mailto',
+        path: destinatario,
+        query: 'subject=$asunto&body=$cuerpo',
+      );
+    }
+
+    try {
+      if (await canLaunchUrl(emailUrl)) {
+        await launchUrl(emailUrl, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('No se pudo abrir el servicio de correo.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al abrir el correo: $e'),
+            backgroundColor: Colors.red,
           ),
         );
       }
@@ -258,6 +311,155 @@ class _AjustesScreenState extends State<AjustesScreen> {
     );
   }
 
+  // Menú para elegir Cámara o Galería
+  void _mostrarOpcionesAvatar() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Actualizar Foto de Perfil',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Icon(
+                  Icons.camera_alt_rounded,
+                  color: Colors.red.shade800,
+                ),
+                title: const Text('Hacer una foto'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _seleccionarImagen(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.photo_library_rounded,
+                  color: Colors.red.shade800,
+                ),
+                title: const Text('Elegir de la galería'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _seleccionarImagen(ImageSource.gallery);
+                },
+              ),
+              if (_avatarUrl != null && _avatarUrl!.isNotEmpty) ...[
+                const Divider(),
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.red,
+                  ),
+                  title: const Text(
+                    'Eliminar foto actual',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    _eliminarFotoPerfil();
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Selección de imagen (Cámara o Galería)
+  Future<void> _seleccionarImagen(ImageSource origen) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? imagen = await picker.pickImage(
+      source: origen,
+      maxWidth: 800,
+      maxHeight: 800,
+      imageQuality: 85,
+    );
+
+    if (imagen != null) {
+      final bytes = await imagen.readAsBytes();
+      if (bytes.length > 5 * 1024 * 1024) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'La imagen es demasiado pesada. El límite es 5 MB.',
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+        return;
+      }
+
+      setState(() => _cargando = true);
+
+      final idUsuario = _usernameController.text.isNotEmpty
+          ? _usernameController.text
+          : 'usuario';
+      final urlAvatar = await ApiService.subirAvatar(imagen, idUsuario);
+
+      if (urlAvatar != null) {
+        await ApiService.actualizarAvatarUrl(urlAvatar);
+        await _cargarDatosPerfil();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('¡Foto de perfil actualizada con éxito!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        setState(() => _cargando = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Error al subir la imagen.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _eliminarFotoPerfil() async {
+    setState(() => _cargando = true);
+    final exito = await ApiService.eliminarAvatar();
+
+    if (exito) {
+      await _cargarDatosPerfil();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Foto de perfil eliminada.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } else {
+      setState(() => _cargando = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Error al eliminar la foto.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _cerrarSesion() async {
     await ApiService.cerrarSesion();
     if (context.mounted) {
@@ -279,24 +481,38 @@ class _AjustesScreenState extends State<AjustesScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: const Text(
-          'Perfil y Ajustes',
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'NavarraFest',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            const Text(
+              ' • Perfil y Ajustes',
+              style: TextStyle(
+                fontWeight: FontWeight.w300,
+                fontSize: 16,
+                color: Colors.white70,
+              ),
+            ),
+          ],
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
-        centerTitle: true,
         elevation: 0,
+        centerTitle: true,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Center(
+        padding: const EdgeInsets.fromLTRB(20.0, 20.0, 20.0, 40.0),
+        child: Align(
+          alignment: Alignment.topCenter,
           child: Container(
             constraints: const BoxConstraints(maxWidth: 500),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // TARJETA DE USUARIO PRINCIPAL
+                // 1. Tarjeta superior limpia con el avatar interactivo y un solo bloque de texto
                 Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
@@ -312,13 +528,46 @@ class _AjustesScreenState extends State<AjustesScreen> {
                   ),
                   child: Column(
                     children: [
-                      CircleAvatar(
-                        radius: 42,
-                        backgroundColor: Colors.red.shade50,
-                        child: Icon(
-                          Icons.person_outline_rounded,
-                          size: 48,
-                          color: Colors.red.shade800,
+                      GestureDetector(
+                        onTap: _mostrarOpcionesAvatar,
+                        child: Stack(
+                          children: [
+                            CircleAvatar(
+                              radius: 45,
+                              backgroundColor: Colors.red.shade50,
+                              backgroundImage:
+                                  (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+                                  ? NetworkImage(_avatarUrl!) as ImageProvider
+                                  : null,
+                              child: (_avatarUrl == null || _avatarUrl!.isEmpty)
+                                  ? Icon(
+                                      Icons.person_outline_rounded,
+                                      size: 50,
+                                      color: Colors.red.shade800,
+                                    )
+                                  : null,
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.shade800,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -345,7 +594,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // DATOS PERSONALES
+                // 2. Datos Personales
                 Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
@@ -503,7 +752,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                 ),
                 const SizedBox(height: 20),
 
-                // SECCIÓN DE CONTACTO
+                // 3. Sección de Contacto
                 Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
@@ -547,39 +796,43 @@ class _AjustesScreenState extends State<AjustesScreen> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.red.shade50,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.red.shade200),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.mail_outline_rounded,
-                              size: 18,
-                              color: Colors.red.shade800,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'navarrafest@gmail.com',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
+                      InkWell(
+                        onTap: _enviarCorreoSoporte,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.red.shade200),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.send_rounded,
+                                size: 18,
                                 color: Colors.red.shade800,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Text(
+                                'Enviar correo a navarrafest@gmail.com',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.red.shade800,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
 
-                // PANEL DE ADMINISTRACIÓN (SI ES ADMIN)
+                // 4. Panel de administración (si es admin)
                 if (Sesion.rol == 'admin') ...[
                   SizedBox(
                     width: double.infinity,
@@ -613,7 +866,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
                   const SizedBox(height: 14),
                 ],
 
-                // BOTÓN DE CERRAR SESIÓN
+                // 5. Botón de cerrar sesión
                 SizedBox(
                   width: double.infinity,
                   height: 50,
@@ -637,7 +890,6 @@ class _AjustesScreenState extends State<AjustesScreen> {
                     onPressed: _cerrarSesion,
                   ),
                 ),
-                const SizedBox(height: 20),
               ],
             ),
           ),

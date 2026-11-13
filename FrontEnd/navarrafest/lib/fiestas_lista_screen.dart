@@ -527,7 +527,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
             ),
           ),
         Positioned(
-          bottom: 96,
+          bottom: 1,
           left: 0,
           right: 0,
           child: _construirBotonCambioVista(),
@@ -569,7 +569,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           ? _construirMapa()
           : Stack(
               children: [
-                // 1. Contenido principal de la lista (Columna con la fecha y el ListView)
+                // 1. Contenido principal de la lista (Columna con la fecha, el título y el ListView)
                 Column(
                   children: [
                     _construirTarjetaFecha(fechaFormateada),
@@ -587,19 +587,6 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                             fontWeight: FontWeight.bold,
                             color: Colors.black87,
                           ),
-                          itemCount: _fiestasReales.length,
-                          itemBuilder: (context, index) {
-                            final fiesta = _fiestasReales[index];
-                            return FiestaCard(
-                              fiesta: fiesta,
-                              dia: _fechaSeleccionada,
-                              onChanged: _refrescar,
-                              miUbicacion: _miUbicacion,
-                              rutaCarretera:
-                                  _rutasPorMunicipio[fiesta
-                                      .idMunicipio],
-                            );
-                          },
                         ),
                       ),
                     ),
@@ -640,11 +627,14 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                               ),
                               itemCount: _fiestasReales.length,
                               itemBuilder: (context, index) {
+                                final fiesta = _fiestasReales[index];
                                 return FiestaCard(
-                                  fiesta: _fiestasReales[index],
+                                  fiesta: fiesta,
                                   dia: _fechaSeleccionada,
                                   onChanged: _refrescar,
                                   miUbicacion: _miUbicacion,
+                                  rutaCarretera:
+                                      _rutasPorMunicipio[fiesta.idMunicipio],
                                 );
                               },
                             ),
@@ -654,7 +644,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
 
                 // 2. Botón flotante posicionado justo encima de la píldora inferior
                 Positioned(
-                  bottom: 96,
+                  bottom: 1,
                   left: 0,
                   right: 0,
                   child: _construirBotonCambioVista(),

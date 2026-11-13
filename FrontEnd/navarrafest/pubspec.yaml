@@ -30,6 +30,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  
+  image_picker: ^1.0.7
+  supabase_flutter: ^2.8.0
 
   flutter_localizations:
     sdk: flutter
