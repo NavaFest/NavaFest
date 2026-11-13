@@ -26,6 +26,7 @@ class ListaFiestasScreen extends StatefulWidget {
 class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
   DateTime _fechaSeleccionada = DateTime(2027, 1, 1); //= DateTime.now();
   Position? _miUbicacion;
+  Map<int, RutaInfo> _rutasPorMunicipio = {};
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
@@ -151,6 +152,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
     });
 
     _ordenarLista();
+    _calcularRutasCarretera();
   }
 
   void _ordenarLista() {
@@ -160,6 +162,14 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
       if (_miUbicacion != null) {
         // 1. SI TENEMOS GPS: Ordenar por cercanía (MVP 3)
         _fiestasReales.sort((a, b) {
+          final rutaA = _rutasPorMunicipio[a.idMunicipio];
+          final rutaB = _rutasPorMunicipio[b.idMunicipio];
+
+          // Si ambos tienen distancia por carretera, ordenamos por km reales
+          if (rutaA != null && rutaB != null) {
+            return rutaA.km.compareTo(rutaB.km);
+          }
+          // Respaldo instantáneo en línea recta mientras responde el servidor
           double distA = Geolocator.distanceBetween(
             _miUbicacion!.latitude,
             _miUbicacion!.longitude,
@@ -181,6 +191,38 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
         );
       }
     });
+  }
+
+  Future<void> _calcularRutasCarretera() async {
+    if (_miUbicacion == null || _fiestasReales.isEmpty) return;
+
+    // Extraemos los municipios únicos del día con coordenadas válidas
+    final Map<int, Map<String, dynamic>> destinosUnicos = {};
+    for (final f in _fiestasReales) {
+      if (f.idMunicipio != 0 && (f.latitud != 0.0 || f.longitud != 0.0)) {
+        destinosUnicos[f.idMunicipio] = {
+          'id_municipio': f.idMunicipio,
+          'latitud': f.latitud,
+          'longitud': f.longitud,
+        };
+      }
+    }
+
+    if (destinosUnicos.isEmpty) return;
+
+    final nuevasRutas = await ApiService.obtenerDistanciasCarretera(
+      origenLat: _miUbicacion!.latitude,
+      origenLon: _miUbicacion!.longitude,
+      destinos: destinosUnicos.values.toList(),
+    );
+
+    if (!mounted || nuevasRutas.isEmpty) return;
+
+    setState(() {
+      _rutasPorMunicipio.addAll(nuevasRutas);
+    });
+
+    _ordenarLista();
   }
 
   void _refrescar() {
@@ -423,6 +465,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
       });
 
       _ordenarLista();
+      _calcularRutasCarretera();
     }
   }
 
@@ -440,7 +483,8 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
           dia: _fechaSeleccionada,
           onChanged: _refrescar,
           onSeleccionarFecha: () => _seleccionarFecha(context),
-          miUbicacion: _miUbicacion, // <--- PASAMOS TU UBICACIÓN AL MAPA
+          miUbicacion: _miUbicacion,
+          rutasPorMunicipio: _rutasPorMunicipio,
         ),
         if (_cargando)
           const Positioned(
@@ -543,6 +587,19 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                             fontWeight: FontWeight.bold,
                             color: Colors.black87,
                           ),
+                          itemCount: _fiestasReales.length,
+                          itemBuilder: (context, index) {
+                            final fiesta = _fiestasReales[index];
+                            return FiestaCard(
+                              fiesta: fiesta,
+                              dia: _fechaSeleccionada,
+                              onChanged: _refrescar,
+                              miUbicacion: _miUbicacion,
+                              rutaCarretera:
+                                  _rutasPorMunicipio[fiesta
+                                      .idMunicipio],
+                            );
+                          },
                         ),
                       ),
                     ),

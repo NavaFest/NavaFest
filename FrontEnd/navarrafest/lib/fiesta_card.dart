@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:navarrafest/services/api_service.dart';
-import 'package:geolocator/geolocator.dart'; 
+import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+
 import 'fiesta_item.dart';
 
 //google maps link personalizado
@@ -72,9 +73,10 @@ class FiestaCard extends StatelessWidget {
   final VoidCallback onChanged;
   final EdgeInsetsGeometry margin;
   final bool mostrarBoton;
-  
-  // AÑADIDO: Recibimos la ubicación del usuario
-  final dynamic miUbicacion; 
+
+  // AÑADIDO: Recibimos la ubicación del usuario y la ruta por carretera (si ya cargó)
+  final dynamic miUbicacion;
+  final RutaInfo? rutaCarretera;
 
   const FiestaCard({
     super.key,
@@ -84,6 +86,7 @@ class FiestaCard extends StatelessWidget {
     this.margin = const EdgeInsets.only(bottom: 12.0),
     this.mostrarBoton = true,
     this.miUbicacion,
+    this.rutaCarretera,
   });
 
   Future<void> _alternarAsistencia(BuildContext context) async {
@@ -105,9 +108,7 @@ class FiestaCard extends StatelessWidget {
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo actualizar la asistencia'),
-          ),
+          const SnackBar(content: Text('No se pudo actualizar la asistencia')),
         );
       }
     }
@@ -117,10 +118,19 @@ class FiestaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     // 1. CÁLCULO DE DISTANCIA (MVP 3)
     String distanciaTexto = '';
-    if (miUbicacion != null && fiesta.latitud != 0.0) {
+    if (rutaCarretera != null) {
+      final int mins = rutaCarretera!.minutos;
+      final String tiempoFormateado = mins >= 60
+          ? '${mins ~/ 60} h ${mins % 60} min'
+          : '$mins min';
+      distanciaTexto =
+          '  •  ${rutaCarretera!.km.toStringAsFixed(1)} km ($tiempoFormateado)';
+    } else if (miUbicacion != null && fiesta.latitud != 0.0) {
       double metros = Geolocator.distanceBetween(
-        miUbicacion.latitude, miUbicacion.longitude,
-        fiesta.latitud, fiesta.longitud,
+        miUbicacion.latitude,
+        miUbicacion.longitude,
+        fiesta.latitud,
+        fiesta.longitud,
       );
       double km = metros / 1000;
       // Formateamos para que muestre solo 1 decimal (ej: "a 15.2 km")
@@ -165,12 +175,14 @@ class FiestaCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 4),
                           // 2. AÑADIMOS EL TEXTO DE LOS KILÓMETROS
-                          Text(
-                            '${fiesta.nombreMunicipio}$distanciaTexto', 
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.grey.shade800,
+                          Expanded(
+                            child: Text(
+                              '${fiesta.nombreMunicipio}$distanciaTexto',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade800,
+                              ),
                             ),
                           ),
                         ],

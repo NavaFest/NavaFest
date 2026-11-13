@@ -37,7 +37,7 @@ class FiestaItem {
 
     return FiestaItem(
       idFiesta: json['id_fiesta'] ?? 0,
-      idMunicipio: json['id_municipio'] ?? 0,
+      idMunicipio: json['id_municipio'] ?? municipio['id_municipio'] ?? 0,
       nombreFiesta: json['nombre_fiesta'] ?? 'Fiesta',
       nombreMunicipio: municipio['nombre_municipio'] ?? 'Municipio',
       fechaInicio: json['fecha_inicio'] ?? '',
