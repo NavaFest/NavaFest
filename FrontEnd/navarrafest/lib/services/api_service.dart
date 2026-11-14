@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:latlong2/latlong.dart';
 
 import 'dart:convert';
 
@@ -9,6 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 class Sesion {
   static String? token;
   static String? rol;
+  static bool avisoUbicacionOmitido = false;
+  static DateTime fechaSeleccionada = DateTime(2027, 1, 1);
+  static bool vistaMapa = false;
+
+  static LatLng centroMapa = const LatLng(42.70, -1.65);
+  static double zoomMapa = 8.5;
+  static int? municipioSeleccionadoId;
 }
 
 class RutaInfo {
@@ -248,6 +256,12 @@ class ApiService {
   static Future<void> cerrarSesion() async {
     Sesion.token = null;
     Sesion.rol = null;
+    Sesion.avisoUbicacionOmitido = false;
+    Sesion.fechaSeleccionada = DateTime(2027, 1, 1);
+    Sesion.vistaMapa = false;
+    Sesion.centroMapa = const LatLng(42.70, -1.65);
+    Sesion.zoomMapa = 8.5;
+    Sesion.municipioSeleccionadoId = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
   }

@@ -3,6 +3,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:navarrafest/services/api_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'fiesta_card.dart';
+
 class ComoLlegarScreen extends StatefulWidget {
   const ComoLlegarScreen({super.key});
 
@@ -51,46 +53,16 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
     TextEditingController controller,
     bool esOrigen,
   ) async {
-    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('El servicio de GPS está desactivado.')),
-        );
-      }
-      return;
-    }
+    // 1. Si el GPS está apagado o sin permiso, salta exactamente el mismo diálogo
+    final tieneUbicacion = await comprobarYAvisarUbicacion(context);
+    if (!tieneUbicacion) return;
 
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Permisos de ubicación denegados.')),
-          );
-        }
-        return;
-      }
-    }
-
-    if (permission == LocationPermission.deniedForever) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Los permisos de ubicación están denegados permanentemente.',
-            ),
-          ),
-        );
-      }
-      return;
-    }
-
+    // 2. Si está activo, obtenemos las coordenadas como ya hacías
     Position position = await Geolocator.getCurrentPosition(
       desiredAccuracy: LocationAccuracy.high,
     );
 
+    if (!mounted) return;
     setState(() {
       controller.text = 'Ubicación Actual';
       if (esOrigen) {
@@ -100,15 +72,13 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
       }
     });
 
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('¡Ubicación actual obtenida con éxito!'),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('¡Ubicación actual obtenida con éxito!'),
+        backgroundColor: Colors.green,
+        duration: Duration(seconds: 2),
+      ),
+    );
   }
 
   void _mostrarSelectorMunicipios(
