@@ -6,8 +6,89 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'fiesta_item.dart';
 
-//google maps link personalizado
-Future<void> abrirRuta(BuildContext context, double lat, double lon) async {
+Future<bool> comprobarYAvisarUbicacion(BuildContext context) async {
+  bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+  if (!serviceEnabled) {
+    if (context.mounted) {
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Ubicación desactivada'),
+          content: const Text(
+            'Activa la ubicación de tu dispositivo para poder calcular la ruta y abrir "Cómo llegar".',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFE51400),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await Geolocator.openLocationSettings();
+              },
+              child: const Text('Activar'),
+            ),
+          ],
+        ),
+      );
+    }
+    return false;
+  }
+
+  LocationPermission permission = await Geolocator.checkPermission();
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+
+  if (permission == LocationPermission.denied ||
+      permission == LocationPermission.deniedForever) {
+    if (context.mounted) {
+      await showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Permiso de ubicación necesario'),
+          content: const Text(
+            'Permite el acceso a tu ubicación para calcular el recorrido hasta este municipio.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFE51400),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await Geolocator.openAppSettings();
+              },
+              child: const Text('Ir a Ajustes'),
+            ),
+          ],
+        ),
+      );
+    }
+    return false;
+  }
+
+  return true;
+}
+
+Future<void> abrirRuta(BuildContext context, double lat, double lon,{VoidCallback? onUbicacionActiva,}) async {
+  final tieneUbicacion = await comprobarYAvisarUbicacion(context);
+  if (!tieneUbicacion) return;
+
+  onUbicacionActiva?.call();
+  
   final url = Uri.parse(
     'https://www.google.com/maps/dir/?api=1'
     '&destination=$lat,$lon'
@@ -32,18 +113,20 @@ Future<void> abrirRuta(BuildContext context, double lat, double lon) async {
 class BotonComoLlegar extends StatelessWidget {
   final double latitud;
   final double longitud;
+  final VoidCallback? onUbicacionActiva;
 
   const BotonComoLlegar({
     super.key,
     required this.latitud,
     required this.longitud,
+    this.onUbicacionActiva,
   });
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => abrirRuta(context, latitud, longitud),
+      onTap: () => abrirRuta(context, latitud, longitud, onUbicacionActiva: onUbicacionActiva),
       child: const Padding(
         padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Column(
@@ -77,6 +160,7 @@ class FiestaCard extends StatelessWidget {
   // AÑADIDO: Recibimos la ubicación del usuario y la ruta por carretera (si ya cargó)
   final dynamic miUbicacion;
   final RutaInfo? rutaCarretera;
+  final VoidCallback? onSolicitarUbicacion;
 
   const FiestaCard({
     super.key,
@@ -87,6 +171,7 @@ class FiestaCard extends StatelessWidget {
     this.mostrarBoton = true,
     this.miUbicacion,
     this.rutaCarretera,
+    this.onSolicitarUbicacion,
   });
 
   Future<void> _alternarAsistencia(BuildContext context) async {
@@ -195,6 +280,7 @@ class FiestaCard extends StatelessWidget {
                   BotonComoLlegar(
                     latitud: fiesta.latitud,
                     longitud: fiesta.longitud,
+                    onUbicacionActiva: onSolicitarUbicacion,
                   ),
               ],
             ),

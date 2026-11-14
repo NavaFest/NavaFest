@@ -5,12 +5,12 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:navarrafest/services/api_service.dart';
 
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:http/http.dart' as http;
 
 import 'package:geolocator/geolocator.dart';
 
-import 'settings_screen.dart';
 import 'fiestas_mapa_screen.dart';
 import 'fiesta_item.dart';
 import 'fiesta_card.dart';
@@ -23,9 +23,11 @@ class ListaFiestasScreen extends StatefulWidget {
   State<ListaFiestasScreen> createState() => _ListaFiestasScreenState();
 }
 
-class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
-  DateTime _fechaSeleccionada = DateTime(2027, 1, 1); //= DateTime.now();
+class _ListaFiestasScreenState extends State<ListaFiestasScreen>
+    with WidgetsBindingObserver {
+  DateTime _fechaSeleccionada = Sesion.fechaSeleccionada;
   Position? _miUbicacion;
+  StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
   Map<int, RutaInfo> _rutasPorMunicipio = {};
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
@@ -38,15 +40,50 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
   bool _errorMunicipios = false;
   bool _cargando = true;
   String? _error;
-  bool _vistaMapa = false;
+  bool _vistaMapa = Sesion.vistaMapa;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     initializeDateFormatting('es_ES', null);
     _cargarTodasLasFiestas();
     _cargarMunicipios();
-    _obtenerUbicacionActual();
+    _obtenerUbicacionActual(mostrarAvisoSiFalla: !Sesion.avisoUbicacionOmitido);
+    _escucharCambiosGPS();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _gpsStatusSubscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) async {
+    if (state == AppLifecycleState.resumed) return;
+
+    if (_miUbicacion == null) {
+      // Si no teníamos ubicación y el usuario volvió de Ajustes tras activarla, la pedimos
+      _obtenerUbicacionActual(mostrarAvisoSiFalla: false);
+    } else {
+      // Si ya teníamos ubicación, comprobamos que no haya quitado el GPS o los permisos en Ajustes
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final permission = await Geolocator.checkPermission();
+      final sinPermiso =
+          permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever;
+
+      if (!serviceEnabled || sinPermiso) {
+        if (!mounted) return;
+        setState(() {
+          _miUbicacion = null;
+          _rutasPorMunicipio.clear();
+        });
+        _ordenarLista();
+      }
+    }
   }
 
   Future<void> _cargarMunicipios() async {
@@ -148,6 +185,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
 
     setState(() {
       _fechaSeleccionada = fecha;
+      Sesion.fechaSeleccionada = fecha;
       _fiestasReales = listaFiltrada;
     });
 
@@ -422,7 +460,12 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
               _vistaMapa ? 'Ver en Lista' : 'Ver en Mapa',
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
-            onPressed: () => setState(() => _vistaMapa = !_vistaMapa),
+            onPressed: () {
+              setState(() {
+                _vistaMapa = !_vistaMapa;
+                Sesion.vistaMapa = _vistaMapa;
+              });
+            },
           ),
         ),
       ),
@@ -430,43 +473,134 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
   }
 
   // FUNCIÓN PARA OBTENER GPS
-  Future<void> _obtenerUbicacionActual() async {
-    bool serviceEnabled;
-    LocationPermission permission;
-
-    serviceEnabled = await Geolocator.isLocationServiceEnabled();
+  Future<void> _obtenerUbicacionActual({
+    bool mostrarAvisoSiFalla = true,
+  }) async {
+    // 1. Comprobar si el GPS del móvil está encendido
+    bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      print('❌ El GPS está desactivado.');
+      if (mounted && mostrarAvisoSiFalla) {
+        await _mostrarDialogoUbicacion(
+          titulo: 'Ubicación desactivada',
+          mensaje: 'Activa la ubicación de tu móvil para ver las distancias por carretera, tu posición en el mapa y cómo llegar a las fiestas.',
+          esAjustesApp: false,
+        );
+      }
       return;
     }
 
-    permission = await Geolocator.checkPermission();
+    // 2. Comprobar permisos de la aplicación (aquí sale el aviso "Mientras se usa la app / Siempre / Nunca")
+    LocationPermission permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        print('❌ El usuario denegó los permisos.');
-        return;
+    }
+
+    if (permission == LocationPermission.denied) {
+      if (mounted && mostrarAvisoSiFalla) {
+        await _mostrarDialogoUbicacion(
+          titulo: 'Permiso de ubicación necesario',
+          mensaje: 'Para calcular distancias por carretera y usar "Cómo llegar", necesitamos acceso a tu ubicación.',
+          esAjustesApp: false,
+        );
       }
+      return;
     }
 
     if (permission == LocationPermission.deniedForever) {
-      print('❌ Permisos denegados permanentemente.');
+      if (mounted && mostrarAvisoSiFalla) {
+        await _mostrarDialogoUbicacion(
+          titulo: 'Permiso de ubicación bloqueado',
+          mensaje: 'Has denegado el permiso de ubicación. Ábrelo en los ajustes de la aplicación si quieres ver distancias y rutas.',
+          esAjustesApp: true,
+        );
+      }
       return;
     }
 
-    print('Buscando señal GPS...');
-    Position position = await Geolocator.getCurrentPosition(
-      desiredAccuracy: LocationAccuracy.high,
-    );
+    // 3. Si todo está activo, obtenemos la posición
+    try {
+      Position position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+      );
 
-    if (mounted) {
-      setState(() {
-        _miUbicacion = position;
-      });
+      if (mounted) {
+        setState(() {
+          _miUbicacion = position;
+        });
 
-      _ordenarLista();
-      _calcularRutasCarretera();
+        _ordenarLista();
+        _calcularRutasCarretera();
+      }
+    } catch (e) {
+      print('❌ Error obteniendo posición GPS: $e');
     }
+  }
+
+  void _escucharCambiosGPS() {
+    _gpsStatusSubscription = Geolocator.getServiceStatusStream().listen((
+      status,
+    ) {
+      if (!mounted) return;
+
+      if (status == ServiceStatus.disabled) {
+        // El usuario ha apagado el GPS del móvil: limpiamos círculo azul, distancias y ordenamos A-Z
+        setState(() {
+          _miUbicacion = null;
+          _rutasPorMunicipio.clear();
+        });
+        _ordenarLista();
+      } else if (status == ServiceStatus.enabled) {
+        // Si vuelve a encender el GPS desde la barra superior, recuperamos su posición al instante
+        _obtenerUbicacionActual(mostrarAvisoSiFalla: false);
+      }
+    });
+  }
+
+  Future<void> _mostrarDialogoUbicacion({
+    required String titulo,
+    required String mensaje,
+    required bool esAjustesApp,
+  }) async {
+    await showDialog(
+      barrierDismissible: false,
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            const Icon(Icons.location_off_rounded, color: Color(0xFFE51400)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(titulo, style: const TextStyle(fontSize: 17))),
+          ],
+        ),
+        content: Text(mensaje),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Sesion.avisoUbicacionOmitido =
+                  true; // Guardamos que el usuario ha omitido el aviso
+              Navigator.pop(ctx);
+            },
+            child: const Text('Ahora no', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFE51400),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              if (esAjustesApp) {
+                await Geolocator.openAppSettings();
+              } else {
+                await Geolocator.openLocationSettings();
+              }
+            },
+            child: const Text('Activar ubicación'),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _construirMapa() {
@@ -635,6 +769,10 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen> {
                                   miUbicacion: _miUbicacion,
                                   rutaCarretera:
                                       _rutasPorMunicipio[fiesta.idMunicipio],
+                                  onSolicitarUbicacion: () =>
+                                      _obtenerUbicacionActual(
+                                        mostrarAvisoSiFalla: false,
+                                      ),
                                 );
                               },
                             ),

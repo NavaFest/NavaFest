@@ -20,7 +20,7 @@ class FiestasMapaView extends StatefulWidget {
   final DateTime dia;
   final VoidCallback onChanged;
   final VoidCallback? onSeleccionarFecha;
-  
+
   final dynamic miUbicacion;
   final Map<int, RutaInfo> rutasPorMunicipio;
 
@@ -45,7 +45,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
   static const Color _rojo = Color(0xFFC62828);
 
   final MapController _mapController = MapController();
-  int? _seleccionadoId;
+  int? _seleccionadoId = Sesion.municipioSeleccionadoId;
   List<List<LatLng>> _poligonosNavarra = [];
 
   @override
@@ -106,9 +106,14 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
   }
 
   void _seleccionar(MunicipioItem municipio, {bool centrar = false}) {
-    setState(() => _seleccionadoId = municipio.idMunicipio);
+    setState(() {
+      _seleccionadoId = municipio.idMunicipio;
+      Sesion.municipioSeleccionadoId = municipio.idMunicipio; // <--- AÑADIR
+    });
     if (centrar) {
       _mapController.move(LatLng(municipio.latitud, municipio.longitud), 12);
+      Sesion.centroMapa = LatLng(municipio.latitud, municipio.longitud);
+      Sesion.zoomMapa = 12;
     }
     FocusScope.of(context).unfocus();
   }
@@ -175,16 +180,23 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            initialCenter: _centroNavarra,
-            initialZoom: 8.5,
+            initialCenter: Sesion.centroMapa,
+            initialZoom: Sesion.zoomMapa,
             minZoom: 8,
             maxZoom: 17,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
+            onPositionChanged: (camera, hasGesture) {
+              Sesion.centroMapa = camera.center!;
+              Sesion.zoomMapa = camera.zoom!;
+            },
             onTap: (_, _) {
               FocusScope.of(context).unfocus();
-              setState(() => _seleccionadoId = null);
+              setState(() {
+                _seleccionadoId = null;
+                Sesion.municipioSeleccionadoId = null;
+              });
             },
           ),
           children: [
@@ -205,7 +217,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                   );
                 }).toList(),
               ),
-            
+
             // AÑADIDO: LA CAPA DE MARCADORES QUE AHORA INCLUYE TU PUNTO
             MarkerLayer(
               markers: [
@@ -232,11 +244,14 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                     ),
                   );
                 }),
-                
+
                 // 2. Tu marcador azul (si has pulsado el radar)
                 if (widget.miUbicacion != null)
                   Marker(
-                    point: LatLng(widget.miUbicacion.latitude, widget.miUbicacion.longitude),
+                    point: LatLng(
+                      widget.miUbicacion.latitude,
+                      widget.miUbicacion.longitude,
+                    ),
                     width: 20,
                     height: 20,
                     alignment: Alignment.center,
@@ -246,14 +261,18 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 3),
                         boxShadow: const [
-                          BoxShadow(color: Colors.black26, blurRadius: 4, spreadRadius: 1)
-                        ]
+                          BoxShadow(
+                            color: Colors.black26,
+                            blurRadius: 4,
+                            spreadRadius: 1,
+                          ),
+                        ],
                       ),
                     ),
                   ),
               ],
             ),
-            
+
             RichAttributionWidget(
               attributions: [
                 TextSourceAttribution('OpenStreetMap contributors'),
@@ -308,7 +327,10 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                             onPressed: () {
                               controller.clear();
                               focusNode.unfocus();
-                              setState(() => _seleccionadoId = null);
+                              setState(() {
+                                _seleccionadoId = null;
+                                Sesion.municipioSeleccionadoId = null;
+                              });
                             },
                           )
                         : null,
@@ -413,7 +435,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           Positioned(
             left: 16,
             right: 16,
-            bottom: 105, 
+            bottom: 105,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {},
@@ -423,7 +445,8 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                       dia: widget.dia,
                       margin: EdgeInsets.zero,
                       miUbicacion: widget.miUbicacion,
-                      rutaCarretera: widget.rutasPorMunicipio[fiestaSeleccionada.idMunicipio],
+                      rutaCarretera: widget
+                          .rutasPorMunicipio[fiestaSeleccionada.idMunicipio],
                       onChanged: () {
                         widget.onChanged();
                         if (mounted) setState(() {});
