@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:table_calendar/table_calendar.dart';
 import 'package:navarrafest/services/api_service.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'dart:convert';
 import 'dart:async';
@@ -537,6 +538,8 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
   }
 
   void _escucharCambiosGPS() {
+    if (kIsWeb) return;
+    
     _gpsStatusSubscription = Geolocator.getServiceStatusStream().listen((
       status,
     ) {
