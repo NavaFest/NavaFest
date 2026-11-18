@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, BigInteger, String, Date, DateTime, Numeric, ForeignKey, text
+from sqlalchemy import Column, BigInteger, String, Text, Date, DateTime, Numeric, ForeignKey, text
 from sqlalchemy.orm import relationship
 from database import Base
 
