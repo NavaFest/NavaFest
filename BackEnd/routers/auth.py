@@ -13,6 +13,7 @@ from models import ahora
 from seguridad import get_usuario_actual  
 from database import supabase  
 from supabase import create_client
+import requests
 
 # Asegúrate de importar tu cliente de supabase configurado en el backend (ej. desde database o un archivo config)
 # from database import supabase 
@@ -294,26 +295,27 @@ async def actualizar_avatar(
         extension = avatar.filename.split(".")[-1] if avatar and avatar.filename else "jpg"
         nombre_archivo = f"avatar_{usuario.id_usuario}_{uuid.uuid4()}.{extension}"
 
-        # Leer y limpiar variables de entorno de forma estricta
-        url = os.getenv("SUPABASE_URL")
-        key = os.getenv("SUPABASE_KEY")
+        url = os.getenv("SUPABASE_URL").strip().rstrip("/")
+        key = os.getenv("SUPABASE_KEY").strip()
 
-        if not url or not key:
-            print("ERROR: SUPABASE_URL o SUPABASE_KEY están vacías en el entorno de Render")
-            raise HTTPException(status_code=500, detail="Faltan credenciales de Supabase en el servidor")
+        # Construimos la URL directa de la API de Storage de Supabase
+        storage_url = f"{url}/storage/v1/object/Avatares/{nombre_archivo}"
+        
+        headers = {
+            "apikey": key,
+            "Authorization": f"Bearer {key}",
+            "Content-Type": avatar.content_type or "image/jpeg"
+        }
 
-        # Crear cliente limpio al momento
-        supabase_client = create_client(url.strip(), key.strip())
+        # Petición HTTP directa (evita problemas de DNS internos de la librería supabase-py)
+        response = requests.post(storage_url, data=contenido_bytes, headers=headers)
+        
+        if response.status_code not in [200, 201]:
+            print(f"Error de Supabase Storage: {response.text}")
+            raise HTTPException(status_code=500, detail=f"Error en Supabase: {response.text}")
 
-        # Subir al bucket de Supabase
-        supabase_client.storage.from_("Avatares").upload(
-            path=nombre_archivo,
-            file=contenido_bytes,
-            file_options={"content-type": avatar.content_type or "image/jpeg"}
-        )
-
-        # Obtener la URL pública
-        url_publica = supabase_client.storage.from_("Avatares").get_public_url(nombre_archivo)
+        # URL pública directa generada por la estructura de Supabase
+        url_publica = f"{url}/storage/v1/object/public/Avatares/{nombre_archivo}"
 
         # Actualizar la base de datos
         db = SessionLocal()
