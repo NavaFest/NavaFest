@@ -23,6 +23,7 @@ class Usuario(Base):
     sexo = Column(String, nullable=True)
     fecha_nacimiento = Column(Date, nullable=True)
     rol = Column(String, nullable=False, server_default="usuario")  # 'usuario' o 'admin'
+    avatar_url = Column(Text, nullable=True)
     fecha_registro = Column(DateTime(timezone=True), nullable=False, default=ahora, server_default=AHORA_UTC)
     ultima_modificacion = Column(DateTime(timezone=True), nullable=False, default=ahora, server_default=AHORA_UTC)
 
