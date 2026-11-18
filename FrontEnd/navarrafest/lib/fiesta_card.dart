@@ -109,7 +109,6 @@ Future<void> abrirRuta(BuildContext context, double lat, double lon,{VoidCallbac
   }
 }
 
-//boton coche con el texto "Cómo llegar" debajo
 class BotonComoLlegar extends StatelessWidget {
   final double latitud;
   final double longitud;

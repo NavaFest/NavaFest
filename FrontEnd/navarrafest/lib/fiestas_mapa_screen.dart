@@ -143,12 +143,11 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
     bool tieneFiesta(MunicipioItem m) =>
         fiestaPorMunicipio.containsKey(m.idMunicipio);
 
+    int personas(MunicipioItem m) =>
+        fiestaPorMunicipio[m.idMunicipio]?.numAsistentes ?? -1;
+
     final ordenados = [...conCoordenadas]
-      ..sort((a, b) {
-        final pa = tieneFiesta(a) ? 1 : 0;
-        final pb = tieneFiesta(b) ? 1 : 0;
-        return pa.compareTo(pb);
-      });
+      ..sort((a, b) => personas(a).compareTo(personas(b)));
 
     MunicipioItem? seleccionado;
     for (final m in conCoordenadas) {
@@ -225,21 +224,72 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                 ...ordenados.map((m) {
                   final activo = tieneFiesta(m);
                   final elegido = m.idMunicipio == _seleccionadoId;
-                  final color = activo
-                      ? (elegido ? Colors.red.shade900 : _rojo)
-                      : (elegido ? Colors.grey.shade800 : Colors.grey.shade500);
-                  final tamano = elegido ? 46.0 : (activo ? 38.0 : 28.0);
+                  final gente = personas(m);
+
+                  Color color;
+                  double tamano;
+                  if (!activo) {
+                    color = elegido
+                        ? Colors.grey.shade800
+                        : Colors.grey.shade500;
+                    tamano = 18;
+                  } else if (gente == 0) {
+                    color = Colors.orange.shade400;
+                    tamano = 30;
+                  } else if (gente <= 2) {
+                    color = _rojo;
+                    tamano = 38;
+                  } else {
+                    color = const Color(0xFF7B0000);
+                    tamano = 46;
+                  }
+                  if (elegido) tamano += 8;
+
+                  final caja = activo || elegido ? tamano + 10 : 32.0;
+
                   return Marker(
                     point: LatLng(m.latitud, m.longitud),
-                    width: 46,
-                    height: 46,
+                    width: caja,
+                    height: caja,
                     alignment: Alignment.topCenter,
                     child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
                       onTap: () => _seleccionar(m),
-                      child: Icon(
-                        Icons.location_on_rounded,
-                        size: tamano,
-                        color: color,
+                      child: Stack(
+                        children: [
+                          Align(
+                            alignment: Alignment.bottomCenter,
+                            child: Icon(
+                              Icons.location_on_rounded,
+                              size: tamano,
+                              color: color,
+                            ),
+                          ),
+                          if (gente > 0)
+                            Positioned(
+                              top: 0,
+                              right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: color, width: 1.5),
+                                ),
+                                child: Text(
+                                  '$gente',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: color,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   );
