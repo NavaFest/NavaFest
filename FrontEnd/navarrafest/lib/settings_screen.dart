@@ -107,41 +107,40 @@ class _AjustesScreenState extends State<AjustesScreen> {
       "Hola, me gustaría aportar la siguiente información para las fiestas de mi localidad:",
     );
 
-    Uri emailUrl;
+    final Uri gmailWebUrl = Uri.parse(
+      'https://mail.google.com/mail/?view=cm&fs=1&to=$destinatario&su=$asunto&body=$cuerpo',
+    );
 
     if (kIsWeb) {
-      emailUrl = Uri.parse(
-        'https://mail.google.com/mail/?view=cm&fs=1&to=$destinatario&su=$asunto&body=$cuerpo',
-      );
-    } else {
-      emailUrl = Uri(
-        scheme: 'mailto',
-        path: destinatario,
-        query: 'subject=$asunto&body=$cuerpo',
-      );
+      await launchUrl(gmailWebUrl, mode: LaunchMode.externalApplication);
+      return;
     }
 
+    final Uri mailtoUrl = Uri.parse(
+      'mailto:$destinatario?subject=$asunto&body=$cuerpo',
+    );
+
     try {
-      if (await canLaunchUrl(emailUrl)) {
-        await launchUrl(emailUrl, mode: LaunchMode.externalApplication);
-      } else {
+      final bool lanzado = await launchUrl(
+        mailtoUrl,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!lanzado) {
+        await launchUrl(gmailWebUrl, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      try {
+        await launchUrl(gmailWebUrl, mode: LaunchMode.externalApplication);
+      } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('No se pudo abrir el servicio de correo.'),
+              content: Text('No se pudo abrir la aplicación de correo.'),
               backgroundColor: Colors.red,
             ),
           );
         }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error al abrir el correo: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
       }
     }
   }
