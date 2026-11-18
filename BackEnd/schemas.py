@@ -14,7 +14,7 @@ class UsuarioCreate(BaseModel):  # lo que el cliente manda para el registro
 
 
 class UsuarioUpdate(BaseModel):  # lo que el cliente manda para editar el perfil
-    #opcional no ahce falta actualizar todos los campos
+    #opcional no hace falta actualizar todos los campos
     nombre_usuario: Optional[str] = None
     email: Optional[str] = None
     nombre: Optional[str] = None
@@ -22,6 +22,7 @@ class UsuarioUpdate(BaseModel):  # lo que el cliente manda para editar el perfil
     apellido2: Optional[str] = None
     sexo: Optional[str] = None
     fecha_nacimiento: Optional[date] = None
+    avatar_url: Optional[str] = None
 
 
 class CambioContrasena(BaseModel):  # lo que el cliente manda para cambiar la contraseña
@@ -49,6 +50,7 @@ class UsuarioOut(BaseModel):  # lo que la API devuelve postLogin o postRegistro
     sexo: str
     fecha_nacimiento:date
     rol: str  
+    avatar_url: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -119,6 +121,7 @@ class AdminUsuarioOut(BaseModel):  # lo que ve el admin de cada usuario
     sexo: Optional[str] = None
     fecha_nacimiento: Optional[date] = None
     rol: str
+    avatar_url: Optional[str] = None
 
     class Config:
         from_attributes = True
