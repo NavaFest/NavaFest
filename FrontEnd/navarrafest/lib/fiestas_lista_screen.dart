@@ -41,6 +41,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
   bool _errorMunicipios = false;
   bool _cargando = true;
   String? _error;
+  int _peticionDia = 0;
   bool _vistaMapa = Sesion.vistaMapa;
 
   @override
@@ -164,31 +165,54 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
     }
   }
 
-  void _filtrarFiestasPorDia(DateTime fecha) {
-    final fechaComprobar = DateTime(fecha.year, fecha.month, fecha.day);
-
-    final listaFiltrada = _todasLasFiestas.where((fiesta) {
-      if (fiesta.fechaInicio.isEmpty || fiesta.fechaFin.isEmpty) return false;
-      try {
-        DateTime inicio = DateTime.parse(fiesta.fechaInicio);
-        DateTime fin = DateTime.parse(fiesta.fechaFin);
-        DateTime inicioDate = DateTime(inicio.year, inicio.month, inicio.day);
-        DateTime finDate = DateTime(fin.year, fin.month, fin.day);
-
-        return (fechaComprobar.isAfter(
-              inicioDate.subtract(const Duration(days: 1)),
-            ) &&
-            fechaComprobar.isBefore(finDate.add(const Duration(days: 1))));
-      } catch (_) {
-        return false;
-      }
-    }).toList();
+  Future<void> _filtrarFiestasPorDia(DateTime fecha) async {
+    final peticion = ++_peticionDia;
 
     setState(() {
       _fechaSeleccionada = fecha;
       Sesion.fechaSeleccionada = fecha;
-      _fiestasReales = listaFiltrada;
+      _fiestasReales = [];
+      _cargando = true;
+      _error = null;
     });
+
+    try {
+      final Map<String, String> headers = {'Content-Type': 'application/json'};
+      if (Sesion.token != null && Sesion.token!.isNotEmpty) {
+        headers['Authorization'] = 'Bearer ${Sesion.token}';
+      }
+
+      final dia = DateFormat('yyyy-MM-dd').format(fecha);
+      final response = await http.get(
+        Uri.parse('$baseUrl/?fecha=$dia'),
+        headers: headers,
+      );
+
+      if (!mounted || peticion != _peticionDia) return;
+
+      if (response.statusCode != 200) {
+        setState(() {
+          _error = 'Error del servidor (${response.statusCode})';
+          _cargando = false;
+        });
+        return;
+      }
+
+      final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
+      setState(() {
+        _fiestasReales = data
+            .map((item) => FiestaItem.fromJson(item))
+            .toList();
+        _cargando = false;
+      });
+    } catch (e) {
+      if (!mounted || peticion != _peticionDia) return;
+      setState(() {
+        _error = 'Error de conexión con el servidor';
+        _cargando = false;
+      });
+      return;
+    }
 
     _ordenarLista();
     _calcularRutasCarretera();
