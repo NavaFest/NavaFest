@@ -252,7 +252,7 @@ def editar_perfil(datos: UsuarioUpdate, usuario: Usuario = Depends(get_usuario_a
         yo.sexo = datos.sexo
     if datos.fecha_nacimiento is not None:
         yo.fecha_nacimiento = datos.fecha_nacimiento
-    if datos.avatar_url is not None:
+    if "avatar_url" in datos.model_fields_set:
         yo.avatar_url = datos.avatar_url
 
     yo.ultima_modificacion = ahora() 

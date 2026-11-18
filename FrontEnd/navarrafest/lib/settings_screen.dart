@@ -436,32 +436,28 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
   Future<void> _eliminarFotoPerfil() async {
     setState(() => _cargando = true);
-    try {
-      final idUsuario = _usernameController.text;
-      await Supabase.instance.client
-          .from('profiles')
-          .update({'avatar_url': null})
-          .eq('nombre_usuario', idUsuario);
+    final exito = await ApiService.eliminarAvatar();
+    if (!mounted) return;
 
-      await _cargarDatosPerfil();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Foto de perfil eliminada.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (e) {
+    if (exito) {
+      setState(() {
+        _avatarUrl = null;
+        _cargando = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Foto de perfil eliminada.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else {
       setState(() => _cargando = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Error al eliminar la foto.'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Error al eliminar la foto.'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
