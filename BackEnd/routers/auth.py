@@ -11,6 +11,7 @@ from models import Usuario
 from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUpdate, CambioContrasena
 from models import ahora  
 from seguridad import get_usuario_actual  
+from database import supabase  
 
 # Asegúrate de importar tu cliente de supabase configurado en el backend (ej. desde database o un archivo config)
 # from database import supabase 

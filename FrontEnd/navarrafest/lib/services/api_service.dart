@@ -422,7 +422,7 @@ class ApiService {
     try {
       // 1. Obtenemos la URL base de tu backend (o usa tu dominio de Render)
       final uri = Uri.parse(
-        'https://navafest.onrender.com/usuarios/Avatares',
+        'https://navafest.onrender.com/auth/avatar',
       ); // Ajusta la ruta según tu FastAPI
 
       var request = http.MultipartRequest('POST', uri);
