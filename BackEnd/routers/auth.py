@@ -12,6 +12,7 @@ from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUp
 from models import ahora  
 from seguridad import get_usuario_actual  
 from database import supabase  
+from supabase import create_client
 
 # Asegúrate de importar tu cliente de supabase configurado en el backend (ej. desde database o un archivo config)
 # from database import supabase 
@@ -293,25 +294,38 @@ async def actualizar_avatar(
         extension = avatar.filename.split(".")[-1] if avatar and avatar.filename else "jpg"
         nombre_archivo = f"avatar_{usuario.id_usuario}_{uuid.uuid4()}.{extension}"
 
+        # Leer y limpiar variables de entorno de forma estricta
+        url = os.getenv("SUPABASE_URL")
+        key = os.getenv("SUPABASE_KEY")
+
+        if not url or not key:
+            print("ERROR: SUPABASE_URL o SUPABASE_KEY están vacías en el entorno de Render")
+            raise HTTPException(status_code=500, detail="Faltan credenciales de Supabase en el servidor")
+
+        # Crear cliente limpio al momento
+        supabase_client = create_client(url.strip(), key.strip())
+
         # Subir al bucket de Supabase
-        supabase.storage.from_("Avatares").upload(
+        supabase_client.storage.from_("Avatares").upload(
             path=nombre_archivo,
             file=contenido_bytes,
-            file_options={"content_type": avatar.content_type}
+            file_options={"content-type": avatar.content_type or "image/jpeg"}
         )
 
         # Obtener la URL pública
-        url_publica = supabase.storage.from_("Avatares").get_public_url(nombre_archivo)
+        url_publica = supabase_client.storage.from_("Avatares").get_public_url(nombre_archivo)
 
-        # Actualizar la base de datos usando SQLAlchemy o el cliente de Supabase
+        # Actualizar la base de datos
         db = SessionLocal()
         yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
-        yo.avatar_url = url_publica
-        yo.ultima_modificacion = ahora()
-        db.commit()
+        if yo:
+            yo.avatar_url = url_publica
+            yo.ultima_modificacion = ahora()
+            db.commit()
         db.close()
 
         return {"ok": True, "avatar_url": url_publica, "mensaje": "Avatar actualizado correctamente"}
 
     except Exception as e:
+        print(f"ERROR CRÍTICO AL SUBIR AVATAR: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
