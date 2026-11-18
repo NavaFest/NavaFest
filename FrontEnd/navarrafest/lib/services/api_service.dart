@@ -418,34 +418,13 @@ class ApiService {
   static Future<bool> subirAvatarBackend(dynamic imageFile) async {
     try {
       final bytes = await imageFile.readAsBytes();
-      final String extension = (imageFile.name ?? 'jpg')
-          .split('.')
-          .last
-          .toLowerCase();
-      final String nombreArchivo =
-          'avatar_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      final String base64Image = base64Encode(bytes);
+      final String dataUrl = 'data:image/jpeg;base64,$base64Image';
 
-      // 1. Subimos directamente al bucket 'Avatares' de Supabase Storage
-      await supabase.storage
-          .from('Avatares')
-          .uploadBinary(
-            nombreArchivo,
-            bytes,
-            fileOptions: FileOptions(
-              contentType: 'image/$extension',
-              upsert: true,
-            ),
-          );
-
-      // 2. Obtenemos la URL pública de la imagen subida
-      final String urlPublica = supabase.storage
-          .from('Avatares')
-          .getPublicUrl(nombreArchivo);
-
-      // 3. Guardamos esa URL en PostgreSQL a través de PUT /auth/me en Render
-      return await actualizarAvatarUrl(urlPublica);
+      // Guarda la imagen directamente en PostgreSQL vía PUT /auth/me
+      return await actualizarAvatarUrl(dataUrl);
     } catch (e) {
-      print('❌ Error al subir avatar: $e');
+      print('❌ Error al procesar y subir avatar: $e');
       return false;
     }
   }
