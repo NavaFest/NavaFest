@@ -57,12 +57,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
               titlePadding: const EdgeInsets.only(top: 28, left: 24, right: 24),
               contentPadding: const EdgeInsets.symmetric(
-                horizontal: 24,
+                horizontal: 16,
                 vertical: 16,
               ),
               actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -114,65 +115,67 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(6, (index) {
-                      return Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        width: 42,
-                        height: 52,
-                        child: KeyboardListener(
-                          focusNode: FocusNode(),
-                          onKeyEvent: (KeyEvent event) {
-                            if (event is KeyDownEvent) {
-                              if (event.logicalKey ==
-                                      LogicalKeyboardKey.arrowLeft &&
-                                  index > 0) {
-                                focusNodes[index - 1].requestFocus();
-                              } else if (event.logicalKey ==
-                                      LogicalKeyboardKey.arrowRight &&
-                                  index < 5) {
-                                focusNodes[index + 1].requestFocus();
-                              } else if (event.logicalKey ==
-                                      LogicalKeyboardKey.backspace &&
-                                  controllers[index].text.isEmpty &&
-                                  index > 0) {
-                                focusNodes[index - 1].requestFocus();
-                                controllers[index - 1].clear();
-                              }
-                            }
-                          },
-                          child: TextField(
-                            controller: controllers[index],
-                            focusNode: focusNodes[index],
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                            ],
-                            textAlign: TextAlign.center,
-                            maxLength: 1,
-                            style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            decoration: InputDecoration(
-                              counterText: "",
-                              filled: true,
-                              fillColor: Colors.grey[100],
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide(
-                                  color: Colors.red.shade800,
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
-                            onChanged: (value) {
-                              if (value.isNotEmpty && index < 5) {
-                                focusNodes[index + 1].requestFocus();
+                      return Expanded(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          height: 52,
+                          child: KeyboardListener(
+                            focusNode: FocusNode(),
+                            onKeyEvent: (KeyEvent event) {
+                              if (event is KeyDownEvent) {
+                                if (event.logicalKey ==
+                                        LogicalKeyboardKey.arrowLeft &&
+                                    index > 0) {
+                                  focusNodes[index - 1].requestFocus();
+                                } else if (event.logicalKey ==
+                                        LogicalKeyboardKey.arrowRight &&
+                                    index < 5) {
+                                  focusNodes[index + 1].requestFocus();
+                                } else if (event.logicalKey ==
+                                        LogicalKeyboardKey.backspace &&
+                                    controllers[index].text.isEmpty &&
+                                    index > 0) {
+                                  focusNodes[index - 1].requestFocus();
+                                  controllers[index - 1].clear();
+                                }
                               }
                             },
+                            child: TextField(
+                              controller: controllers[index],
+                              focusNode: focusNodes[index],
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              textAlign: TextAlign.center,
+                              maxLength: 1,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              decoration: InputDecoration(
+                                counterText: "",
+                                contentPadding: EdgeInsets.zero,
+                                filled: true,
+                                fillColor: Colors.grey[100],
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide.none,
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: BorderSide(
+                                    color: Colors.red.shade800,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                              onChanged: (value) {
+                                if (value.isNotEmpty && index < 5) {
+                                  focusNodes[index + 1].requestFocus();
+                                }
+                              },
+                            ),
                           ),
                         ),
                       );
