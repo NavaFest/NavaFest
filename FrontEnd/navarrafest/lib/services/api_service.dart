@@ -204,8 +204,7 @@ class ApiService {
         url,
         headers: {
           'Content-Type': 'application/json',
-          'Authorization':
-              'Bearer ${Sesion.token}',
+          'Authorization': 'Bearer ${Sesion.token}',
         },
         body: jsonEncode({
           'contrasena_actual': actual,
@@ -418,43 +417,35 @@ class ApiService {
   // --- 1. SUBIR AVATAR A SUPABASE STORAGE ---
   static Future<bool> subirAvatarBackend(dynamic imageFile) async {
     try {
-      // 1. Obtenemos la URL base de tu backend (o usa tu dominio de Render)
-      final uri = Uri.parse(
-        'https://navafest.onrender.com/auth/avatar',
-      ); // Ajusta la ruta según tu FastAPI
-
-      var request = http.MultipartRequest('POST', uri);
-
-      // 2. Añadimos el token de autenticación si lo usas
-      if (Sesion.token != null && Sesion.token!.isNotEmpty) {
-        request.headers['Authorization'] = 'Bearer ${Sesion.token}';
-      }
-
-      // 3. Leemos los bytes del archivo de forma compatible con Web y Móvil
       final bytes = await imageFile.readAsBytes();
+      final String extension = (imageFile.name ?? 'jpg')
+          .split('.')
+          .last
+          .toLowerCase();
+      final String nombreArchivo =
+          'avatar_${DateTime.now().millisecondsSinceEpoch}.$extension';
 
-      // 4. Adjuntamos la imagen a la petición HTTP
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'avatar', // El nombre del campo que espera tu FastAPI
-          bytes,
-          filename: 'avatar_perfil.jpg',
-        ),
-      );
+      // 1. Subimos directamente al bucket 'Avatares' de Supabase Storage
+      await supabase.storage
+          .from('Avatares')
+          .uploadBinary(
+            nombreArchivo,
+            bytes,
+            fileOptions: FileOptions(
+              contentType: 'image/$extension',
+              upsert: true,
+            ),
+          );
 
-      // 5. Enviamos la petición
-      var streamedResponse = await request.send();
-      var response = await http.Response.fromStream(streamedResponse);
+      // 2. Obtenemos la URL pública de la imagen subida
+      final String urlPublica = supabase.storage
+          .from('Avatares')
+          .getPublicUrl(nombreArchivo);
 
-      if (response.statusCode == 200) {
-        print('✅ Avatar subido y guardado con éxito a través del backend');
-        return true;
-      } else {
-        print('❌ Error del backend al subir avatar: ${response.body}');
-        return false;
-      }
+      // 3. Guardamos esa URL en PostgreSQL a través de PUT /auth/me en Render
+      return await actualizarAvatarUrl(urlPublica);
     } catch (e) {
-      print('❌ Excepción al subir avatar al backend: $e');
+      print('❌ Error al subir avatar: $e');
       return false;
     }
   }
