@@ -1,6 +1,7 @@
 import os
 import time
-from fastapi import APIRouter, HTTPException, Depends, status
+import uuid
+from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File
 import bcrypt
 import requests
 from sqlalchemy import or_
@@ -11,6 +12,9 @@ from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUp
 from models import ahora  
 from seguridad import get_usuario_actual  
 
+# Asegúrate de importar tu cliente de supabase configurado en el backend (ej. desde database o un archivo config)
+# from database import supabase 
+
 import random
 from pydantic import BaseModel, EmailStr
 
@@ -18,14 +22,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 SECRET_KEY = os.getenv("SECRET_KEY")
 
-# Configurar la API Key
+# Configurar la API Key de SendGrid
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
 SENDER_EMAIL = os.getenv("MAIL_USERNAME")
 
-# Diccionario en memoria para almacenar provisionalmente los códigos {"correo@ejemplo.com": "123456"}
+# Diccionario en memoria para almacenar provisionalmente los códigos
 codigos_verificacion = {}
 
-# Estructura de las peticiones
 class EmailRequest(BaseModel):
     email: EmailStr
 
@@ -33,7 +36,6 @@ class CodigoVerificationRequest(BaseModel):
     email: EmailStr
     codigo: str
 
-# Estructura unificada para verificar y registrar al mismo tiempo
 class RegistroConCodigoRequest(BaseModel):
     email: EmailStr
     codigo: str
@@ -46,7 +48,6 @@ class RegistroConCodigoRequest(BaseModel):
     fecha_nacimiento: str
 
 
-# ENDPOINT 1: POST /auth/solicitar-codigo -> Envia el código de 6 dígitos por email
 @router.post("/solicitar-codigo")
 async def solicitar_codigo(datos: EmailRequest):
     codigo_aleatorio = str(random.randint(100000, 999999))
@@ -59,15 +60,8 @@ async def solicitar_codigo(datos: EmailRequest):
     }
     
     payload = {
-        "personalizations": [
-            {
-                "to": [{"email": datos.email}]
-            }
-        ],
-        "from": {
-            "email": SENDER_EMAIL,
-            "name": "NavaFest"
-        },
+        "personalizations": [{"to": [{"email": datos.email}]}],
+        "from": {"email": SENDER_EMAIL, "name": "NavaFest"},
         "subject": "Código de Verificación - NavaFest",
         "content": [
             {
@@ -95,7 +89,7 @@ async def solicitar_codigo(datos: EmailRequest):
             detail=f"Error al enviar el correo con SendGrid: {str(e)}"
         )
 
-# ENDPOINT 2: POST /auth/verificar-codigo (Lo mantenemos por compatibilidad si se usa en otro sitio)
+
 @router.post("/verificar-codigo")
 def verificar_codigo(datos: CodigoVerificationRequest):
     codigo_guardado = codigos_verificacion.get(datos.email)
@@ -116,7 +110,6 @@ def verificar_codigo(datos: CodigoVerificationRequest):
     return {"mensaje": "Correo verificado correctamente."}
 
 
-# ENDPOINT 3: POST /auth/verificar-y-registrar -> Comprueba el código Y registra al usuario solo si coincide
 @router.post("/verificar-y-registrar", response_model=UsuarioOut)
 def verificar_y_registrar(datos: RegistroConCodigoRequest):
     codigo_guardado = codigos_verificacion.get(datos.email)
@@ -133,12 +126,9 @@ def verificar_y_registrar(datos: RegistroConCodigoRequest):
             detail="El código de verificación es incorrecto."
         )
 
-    # Si el código es correcto, lo borramos para que no se pueda reutilizar
     del codigos_verificacion[datos.email]
 
-    # Procedemos a crear el usuario en la base de datos de forma segura
     db = SessionLocal()
-
     ya_existe = db.query(Usuario).filter(Usuario.email == datos.email).first()
     if ya_existe:
         db.close()
@@ -285,3 +275,42 @@ def cambiar_contrasena(datos: CambioContrasena, usuario: Usuario = Depends(get_u
     db.commit()
     db.close()
     return {"mensaje": "Contraseña cambiada correctamente"}
+
+
+# ENDPOINT DE AVATAR (Ajustado con prefijo /auth/avatar para mantener consistencia con el router)
+@router.post("/avatar")
+async def actualizar_avatar(
+    avatar: UploadFile = File(...),
+    usuario: Usuario = Depends(get_usuario_actual)
+):
+    try:
+        contenido_bytes = await avatar.read()
+        
+        if len(contenido_bytes) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="La imagen supera los 5MB permitidos")
+
+        extension = avatar.filename.split(".")[-1] if avatar and avatar.filename else "jpg"
+        nombre_archivo = f"avatar_{usuario.id_usuario}_{uuid.uuid4()}.{extension}"
+
+        # Subir al bucket de Supabase
+        supabase.storage.from_("Avatares").upload(
+            path=nombre_archivo,
+            file=contenido_bytes,
+            file_options={"content_type": avatar.content_type}
+        )
+
+        # Obtener la URL pública
+        url_publica = supabase.storage.from_("Avatares").get_public_url(nombre_archivo)
+
+        # Actualizar la base de datos usando SQLAlchemy o el cliente de Supabase
+        db = SessionLocal()
+        yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
+        yo.avatar_url = url_publica
+        yo.ultima_modificacion = ahora()
+        db.commit()
+        db.close()
+
+        return {"ok": True, "avatar_url": url_publica, "mensaje": "Avatar actualizado correctamente"}
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

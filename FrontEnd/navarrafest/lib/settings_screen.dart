@@ -1,5 +1,8 @@
+import 'dart:convert'; // Necesario para base64Decode / base64Encode
+
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
@@ -16,7 +19,8 @@ class AjustesScreen extends StatefulWidget {
 class _AjustesScreenState extends State<AjustesScreen> {
   bool _cargando = true;
   bool _editandoPerfil = false;
-  String? _avatarUrl;
+  String?
+  _avatarUrl; // Almacenará el texto Base64 o la URL antigua si existiera
 
   final TextEditingController _nombreController = TextEditingController();
   final TextEditingController _apellidosController = TextEditingController();
@@ -375,14 +379,14 @@ class _AjustesScreenState extends State<AjustesScreen> {
     );
   }
 
-  // Selección de imagen (Cámara o Galería)
+  // Selección de imagen y conversión directa a Base64
   Future<void> _seleccionarImagen(ImageSource origen) async {
     final ImagePicker picker = ImagePicker();
     final XFile? imagen = await picker.pickImage(
       source: origen,
-      maxWidth: 800,
-      maxHeight: 800,
-      imageQuality: 85,
+      maxWidth: 600, // Reducimos tamaño para que sea súper ligero
+      maxHeight: 600,
+      imageQuality: 80,
     );
 
     if (imagen != null) {
@@ -403,13 +407,11 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
       setState(() => _cargando = true);
 
-      final idUsuario = _usernameController.text.isNotEmpty
-          ? _usernameController.text
-          : 'usuario';
-      final urlAvatar = await ApiService.subirAvatar(imagen, idUsuario);
+      // Enviamos la imagen a tu propio backend de FastAPI
+      final bool exito = await ApiService.subirAvatarBackend(imagen);
 
-      if (urlAvatar != null) {
-        await ApiService.actualizarAvatarUrl(urlAvatar);
+      if (exito) {
+        // Recargamos los datos del perfil para pintar la nueva foto
         await _cargarDatosPerfil();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -424,7 +426,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Error al subir la imagen.'),
+              content: Text('Error al subir la imagen al servidor.'),
               backgroundColor: Colors.red,
             ),
           );
@@ -435,9 +437,13 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
   Future<void> _eliminarFotoPerfil() async {
     setState(() => _cargando = true);
-    final exito = await ApiService.eliminarAvatar();
+    try {
+      final idUsuario = _usernameController.text;
+      await Supabase.instance.client
+          .from('profiles')
+          .update({'avatar_url': null})
+          .eq('nombre_usuario', idUsuario);
 
-    if (exito) {
       await _cargarDatosPerfil();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -447,7 +453,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
           ),
         );
       }
-    } else {
+    } catch (e) {
       setState(() => _cargando = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -512,7 +518,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. Tarjeta superior limpia con el avatar interactivo y un solo bloque de texto
+                // 1. Tarjeta superior con soporte para Base64 y NetworkImage
                 Container(
                   padding: const EdgeInsets.all(24.0),
                   decoration: BoxDecoration(
@@ -535,9 +541,20 @@ class _AjustesScreenState extends State<AjustesScreen> {
                             CircleAvatar(
                               radius: 45,
                               backgroundColor: Colors.red.shade50,
+                              // Renderizado inteligente compatible con Base64 o URLs antiguas
                               backgroundImage:
                                   (_avatarUrl != null && _avatarUrl!.isNotEmpty)
-                                  ? NetworkImage(_avatarUrl!) as ImageProvider
+                                  ? (_avatarUrl!.startsWith('data:image') ||
+                                            !_avatarUrl!.startsWith('http'))
+                                        ? MemoryImage(
+                                            base64Decode(
+                                              _avatarUrl!.contains(',')
+                                                  ? _avatarUrl!.split(',').last
+                                                  : _avatarUrl!,
+                                            ),
+                                          ) as ImageProvider
+                                        : NetworkImage(_avatarUrl!)
+                                              as ImageProvider
                                   : null,
                               child: (_avatarUrl == null || _avatarUrl!.isEmpty)
                                   ? Icon(

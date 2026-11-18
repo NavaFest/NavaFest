@@ -418,32 +418,46 @@ class ApiService {
   }
 
   // --- 1. SUBIR AVATAR A SUPABASE STORAGE ---
-  static Future<String?> subirAvatar(
-    dynamic imageFile,
-    String idUsuario,
-  ) async {
+  static Future<bool> subirAvatarBackend(dynamic imageFile) async {
     try {
-      final fileName =
-          'avatar_$idUsuario${DateTime.now().millisecondsSinceEpoch}.jpg';
+      // 1. Obtenemos la URL base de tu backend (o usa tu dominio de Render)
+      final uri = Uri.parse(
+        'https://navafest.onrender.com/usuarios/Avatares',
+      ); // Ajusta la ruta según tu FastAPI
 
-      // Leemos los bytes del archivo (compatible con XFile de image_picker)
+      var request = http.MultipartRequest('POST', uri);
+
+      // 2. Añadimos el token de autenticación si lo usas
+      if (Sesion.token != null && Sesion.token!.isNotEmpty) {
+        request.headers['Authorization'] = 'Bearer ${Sesion.token}';
+      }
+
+      // 3. Leemos los bytes del archivo de forma compatible con Web y Móvil
       final bytes = await imageFile.readAsBytes();
 
-      // Subimos el archivo al bucket 'avatars'
-      await supabase.storage
-          .from('avatars')
-          .uploadBinary(
-            fileName,
-            bytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
+      // 4. Adjuntamos la imagen a la petición HTTP
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'avatar', // El nombre del campo que espera tu FastAPI
+          bytes,
+          filename: 'avatar_perfil.jpg',
+        ),
+      );
 
-      // Obtenemos y devolvemos la URL pública del archivo subido
-      final imageUrl = supabase.storage.from('avatars').getPublicUrl(fileName);
-      return imageUrl;
+      // 5. Enviamos la petición
+      var streamedResponse = await request.send();
+      var response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200) {
+        print('✅ Avatar subido y guardado con éxito a través del backend');
+        return true;
+      } else {
+        print('❌ Error del backend al subir avatar: ${response.body}');
+        return false;
+      }
     } catch (e) {
-      print('❌ Error al subir el avatar a Supabase: $e');
-      return null;
+      print('❌ Excepción al subir avatar al backend: $e');
+      return false;
     }
   }
 
