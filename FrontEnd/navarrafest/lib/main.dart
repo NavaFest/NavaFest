@@ -4,7 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart'; // <-- 1. Importación 
 
 import 'login_screen.dart';
 import 'register_screen.dart';
-import 'fiestas_lista_screen.dart';
+import 'main_navegacion_screen.dart';
+import 'services/api_service.dart';
 
 void main() async {
   // 2. Obligatorio para inicializar servicios nativos y de red antes de runApp
@@ -16,11 +17,14 @@ void main() async {
     anonKey: 'sb_publishable_BZeo-lvx0j8DAiA6IrjH3w_y615ZSDB',
   );
 
-  runApp(const NavaFestApp());
+  final bool haySesion = await ApiService.cargarSesionGuardada();
+
+  runApp(NavaFestApp(haySesion: haySesion));
 }
 
 class NavaFestApp extends StatelessWidget {
-  const NavaFestApp({super.key});
+  final bool haySesion;
+  const NavaFestApp({super.key, required this.haySesion});
 
   @override
   Widget build(BuildContext context) {
@@ -40,13 +44,13 @@ class NavaFestApp extends StatelessWidget {
       theme: ThemeData(primarySwatch: Colors.red, useMaterial3: false),
 
       // Ruta inicial al abrir la app
-      initialRoute: '/',
+      initialRoute: haySesion ? '/festividades' : '/',
 
       // TABLA DE RUTAS NOMBRADAS
       routes: {
         '/': (context) => const LoginScreen(),
         '/register': (context) => const RegisterScreen(),
-        '/festividades': (context) => const ListaFiestasScreen(),
+        '/festividades': (context) => const MainNavigationScreen(),
       },
     );
   }

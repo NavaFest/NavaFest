@@ -7,7 +7,7 @@ void main() {
   testWidgets('Muestra la lista de eventos y marca favoritos', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const NavaFestApp());
+    await tester.pumpWidget(const NavaFestApp(haySesion: false));
 
     expect(find.text('NavarraFest'), findsOneWidget);
     expect(find.text('Encierro'), findsOneWidget);

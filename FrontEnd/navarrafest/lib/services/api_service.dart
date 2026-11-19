@@ -53,6 +53,8 @@ class ApiService {
 
         final perfil = await obtenerMiPerfil();
         Sesion.rol = perfil?['rol'];
+        Sesion.avatarNotifier.value = perfil?['avatar_url'];
+        if (Sesion.rol != null) await prefs.setString('rol', Sesion.rol!);
 
         print('✅ Login exitoso');
         return true;
@@ -266,6 +268,28 @@ class ApiService {
     Sesion.municipioSeleccionadoId = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('token');
+    await prefs.remove('rol');
+  }
+
+  // --- 5. COMPROBAR SI HAY SESIÓN GUARDADA EN EL MÓVIL ---
+  static Future<bool> cargarSesionGuardada() async {
+    final prefs = await SharedPreferences.getInstance();
+    final tokenGuardado = prefs.getString('token');
+
+    if (tokenGuardado != null && tokenGuardado.isNotEmpty) {
+      Sesion.token = tokenGuardado;
+      Sesion.rol = prefs.getString('rol');
+
+      obtenerMiPerfil().then((perfil) {
+        if (perfil != null) {
+          Sesion.rol = perfil['rol'] ?? Sesion.rol;
+          Sesion.avatarNotifier.value = perfil['avatar_url'];
+        }
+      });
+
+      return true;
+    }
+    return false;
   }
 
   static Future<Map<String, dynamic>?> obtenerMiPerfil() async {
