@@ -15,6 +15,8 @@ class ComoLlegarScreen extends StatefulWidget {
 class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
   final TextEditingController _origenController = TextEditingController();
   final TextEditingController _destinoController = TextEditingController();
+  final FocusNode _origenFocusNode = FocusNode();
+  final FocusNode _destinoFocusNode = FocusNode();
 
   String? _origenCoordenadasGps;
   String? _destinoCoordenadasGps;
@@ -32,7 +34,19 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
   void dispose() {
     _origenController.dispose();
     _destinoController.dispose();
+    _origenFocusNode.dispose();
+    _destinoFocusNode.dispose();
     super.dispose();
+  }
+
+  static String _normalizar(String texto) {
+    const origen = 'áàäâéèëêíìïîóòöôúùüûñ';
+    const destino = 'aaaaeeeeiiiioooouuuun';
+    var resultado = texto.toLowerCase();
+    for (var i = 0; i < origen.length; i++) {
+      resultado = resultado.replaceAll(origen[i], destino[i]);
+    }
+    return resultado;
   }
 
   Future<void> _cargarMunicipios() async {
@@ -51,6 +65,7 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
 
   Future<void> _obtenerUbicacionGPS(
     TextEditingController controller,
+    FocusNode focusNode,
     bool esOrigen,
   ) async {
     // 1. Si el GPS está apagado o sin permiso, salta exactamente el mismo diálogo
@@ -63,6 +78,7 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
     );
 
     if (!mounted) return;
+    focusNode.unfocus();
     setState(() {
       controller.text = 'Ubicación Actual';
       if (esOrigen) {
@@ -81,75 +97,6 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
     );
   }
 
-  void _mostrarSelectorMunicipios(
-    TextEditingController controller,
-    bool esOrigen,
-  ) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 400, maxHeight: 500),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Selecciona un municipio',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-                const Divider(),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: _municipios.length,
-                    itemBuilder: (context, index) {
-                      final municipioNombre =
-                          _municipios[index]['nombre_municipio'].toString();
-                      return ListTile(
-                        title: Text(municipioNombre),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        onTap: () {
-                          setState(() {
-                            controller.text = municipioNombre;
-                            if (esOrigen) {
-                              _origenCoordenadasGps = null;
-                            } else {
-                              _destinoCoordenadasGps = null;
-                            }
-                          });
-                          Navigator.pop(context);
-                        },
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Future<void> _planificarViajeEnGoogleMaps() async {
     final origen =
         (_origenController.text == 'Ubicación Actual' &&
@@ -163,10 +110,7 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
         ? _destinoCoordenadasGps!
         : _destinoController.text.trim();
 
-    if (origen.isEmpty ||
-        destino.isEmpty ||
-        origen == 'Selecciona un municipio o usa GPS (botón)' ||
-        destino == 'Selecciona un municipio o usa GPS (botón)') {
+    if (origen.isEmpty || destino.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Por favor, indica un origen y un destino válidos.'),
@@ -205,12 +149,12 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
     }
   }
 
-  Widget _construirCampoUnificado({
+  Widget _construirBuscadorMunicipio({
     required String label,
     required TextEditingController controller,
+    required FocusNode focusNode,
     required IconData icon,
-    required VoidCallback onGpsPressed,
-    required VoidCallback onSelectorPressed,
+    required bool esOrigen,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -224,52 +168,167 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
           ),
         ),
         const SizedBox(height: 8),
-        TextField(
-          controller: controller,
-          readOnly: true, // Evita que se abra el teclado nativo; se selecciona mediante el diálogo o GPS
-          onTap: onSelectorPressed,
-          style: TextStyle(
-            color: controller.text.isEmpty
-                ? Colors.grey.shade600
-                : Colors.red.shade800,
-            fontWeight: controller.text.isEmpty
-                ? FontWeight.normal
-                : FontWeight.bold,
-          ),
-          decoration: InputDecoration(
-            hintText: 'Selecciona un municipio o usa GPS (botón)',
-            hintStyle: TextStyle(
-              color: Colors.grey.shade500,
-              fontWeight: FontWeight.normal,
-            ),
-            prefixIcon: Icon(icon, color: Colors.red.shade800, size: 20),
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: Icon(Icons.my_location, color: Colors.red.shade800),
-                  tooltip: 'Usar mi ubicación actual',
-                  onPressed: onGpsPressed,
-                ),
-                const Icon(Icons.arrow_drop_down_rounded, color: Colors.grey),
-                const SizedBox(width: 8),
-              ],
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.grey.shade300),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.grey.shade300),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: Colors.red.shade800, width: 1.5),
-            ),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            return RawAutocomplete<String>(
+              textEditingController: controller,
+              focusNode: focusNode,
+              optionsBuilder: (TextEditingValue valor) {
+                final consulta = _normalizar(valor.text.trim());
+                if (consulta.isEmpty || consulta == 'ubicacion actual') {
+                  return const Iterable<String>.empty();
+                }
+                return _municipios
+                    .map((m) => m['nombre_municipio'].toString())
+                    .where((nombre) => _normalizar(nombre).contains(consulta));
+              },
+              onSelected: (String seleccionado) {
+                setState(() {
+                  controller.text = seleccionado;
+                  if (esOrigen) {
+                    _origenCoordenadasGps = null;
+                  } else {
+                    _destinoCoordenadasGps = null;
+                  }
+                });
+                focusNode.unfocus();
+              },
+              fieldViewBuilder: (
+                context,
+                textEditingController,
+                fieldFocusNode,
+                onFieldSubmitted,
+              ) {
+                return ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: textEditingController,
+                  builder: (context, value, _) {
+                    final tieneTexto = value.text.isNotEmpty;
+                    return TextField(
+                      controller: textEditingController,
+                      focusNode: fieldFocusNode,
+                      onChanged: (_) {
+                        // Si edita a mano tras haber pulsado GPS, limpiamos las coordenadas
+                        if (esOrigen && _origenCoordenadasGps != null) {
+                          _origenCoordenadasGps = null;
+                        } else if (!esOrigen &&
+                            _destinoCoordenadasGps != null) {
+                          _destinoCoordenadasGps = null;
+                        }
+                      },
+                      style: TextStyle(
+                        color: tieneTexto
+                            ? Colors.red.shade800
+                            : Colors.grey.shade600,
+                        fontWeight:
+                            tieneTexto ? FontWeight.bold : FontWeight.normal,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: 'Buscar municipio o usar GPS...',
+                        hintStyle: TextStyle(
+                          color: Colors.grey.shade500,
+                          fontWeight: FontWeight.normal,
+                          fontSize: 14,
+                        ),
+                        prefixIcon: Icon(
+                          icon,
+                          color: Colors.red.shade800,
+                          size: 20,
+                        ),
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (tieneTexto)
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.clear_rounded,
+                                  size: 20,
+                                  color: Colors.grey,
+                                ),
+                                tooltip: 'Limpiar',
+                                onPressed: () {
+                                  textEditingController.clear();
+                                  setState(() {
+                                    if (esOrigen) {
+                                      _origenCoordenadasGps = null;
+                                    } else {
+                                      _destinoCoordenadasGps = null;
+                                    }
+                                  });
+                                },
+                              ),
+                            IconButton(
+                              icon: Icon(
+                                Icons.my_location,
+                                color: Colors.red.shade800,
+                              ),
+                              tooltip: 'Usar mi ubicación actual',
+                              onPressed: () => _obtenerUbicacionGPS(
+                                controller,
+                                focusNode,
+                                esOrigen,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                        ),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Colors.grey.shade300),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(color: Colors.grey.shade300),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          borderSide: BorderSide(
+                            color: Colors.red.shade800,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+              optionsViewBuilder: (context, onSelected, options) {
+                return Align(
+                  alignment: Alignment.topLeft,
+                  child: Material(
+                    elevation: 6,
+                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.white,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: 220,
+                        maxWidth: constraints.maxWidth,
+                      ),
+                      child: ListView.separated(
+                        padding: EdgeInsets.zero,
+                        shrinkWrap: true,
+                        itemCount: options.length,
+                        separatorBuilder: (_, _) =>
+                            Divider(height: 1, color: Colors.grey.shade200),
+                        itemBuilder: (context, index) {
+                          final opcion = options.elementAt(index);
+                          return ListTile(
+                            dense: true,
+                            title: Text(
+                              opcion,
+                              style: const TextStyle(fontSize: 15),
+                            ),
+                            onTap: () => onSelected(opcion),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
         ),
       ],
     );
@@ -277,85 +336,88 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'NavarraFest',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            const Text(
-              ' • Cómo llegar',
-              style: TextStyle(
-                fontWeight: FontWeight.w300,
-                fontSize: 16,
-                color: Colors.white70,
+    return GestureDetector(
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F9FA),
+        appBar: AppBar(
+          title: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'NavarraFest',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
-            ),
-          ],
+              Text(
+                ' • Cómo llegar',
+                style: TextStyle(
+                  fontWeight: FontWeight.w300,
+                  fontSize: 16,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: Colors.red.shade800,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          centerTitle: true,
         ),
-        backgroundColor: Colors.red.shade800,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-      ),
-      body: _cargandoMunicipios
-          ? Center(child: CircularProgressIndicator(color: Colors.red.shade800))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _construirCampoUnificado(
-                    label: 'Origen del viaje:',
-                    controller: _origenController,
-                    icon: Icons.location_on_outlined,
-                    onGpsPressed: () =>
-                        _obtenerUbicacionGPS(_origenController, true),
-                    onSelectorPressed: () =>
-                        _mostrarSelectorMunicipios(_origenController, true),
-                  ),
-                  const SizedBox(height: 24),
-                  _construirCampoUnificado(
-                    label: 'Destino del viaje:',
-                    controller: _destinoController,
-                    icon: Icons.flag_outlined,
-                    onGpsPressed: () =>
-                        _obtenerUbicacionGPS(_destinoController, false),
-                    onSelectorPressed: () =>
-                        _mostrarSelectorMunicipios(_destinoController, false),
-                  ),
-                  const SizedBox(height: 32),
-                  // BOTÓN FINAL CON ICONO Y TEXTO
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton.icon(
-                      onPressed: _planificarViajeEnGoogleMaps,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.red.shade800,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+        body: _cargandoMunicipios
+            ? Center(
+                child: CircularProgressIndicator(color: Colors.red.shade800),
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _construirBuscadorMunicipio(
+                      label: 'Origen del viaje:',
+                      controller: _origenController,
+                      focusNode: _origenFocusNode,
+                      icon: Icons.search_rounded,
+                      esOrigen: true,
+                    ),
+                    const SizedBox(height: 24),
+                    _construirBuscadorMunicipio(
+                      label: 'Destino del viaje:',
+                      controller: _destinoController,
+                      focusNode: _destinoFocusNode,
+                      icon: Icons.search_rounded,
+                      esOrigen: false,
+                    ),
+                    const SizedBox(height: 32),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton.icon(
+                        onPressed: _planificarViajeEnGoogleMaps,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red.shade800,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
-                      ),
-                      icon: const Icon(Icons.map_rounded, color: Colors.white),
-                      label: const Text(
-                        'Planificar Viaje (Google Maps)',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                        icon: const Icon(
+                          Icons.map_rounded,
+                          color: Colors.white,
+                        ),
+                        label: const Text(
+                          'Planificar Viaje (Google Maps)',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }

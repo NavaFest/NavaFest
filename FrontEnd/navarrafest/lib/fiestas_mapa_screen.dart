@@ -333,7 +333,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
 
         // 2. BUSCADOR FLOTANTE SUPERIOR
         Positioned(
-          top: 16,
+          top: 12,
           left: 16,
           right: 16,
           child: Container(
@@ -403,7 +403,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
 
         // 3. TARJETA FLOTANTE DE FECHA
         Positioned(
-          top: 80,
+          top: 65,
           left: 16,
           right: 16,
           child: Center(
@@ -485,7 +485,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           Positioned(
             left: 16,
             right: 16,
-            bottom: 105,
+            bottom: 70,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {},
