@@ -118,6 +118,24 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
     FocusScope.of(context).unfocus();
   }
 
+  void _centrarEnUbicacionActualOInicial() {
+    final ubicacion = widget.miUbicacion;
+    if (ubicacion != null) {
+      const double zoomUbicacion = 8;
+      final destino = LatLng(
+        (ubicacion.latitude as num).toDouble(),
+        (ubicacion.longitude as num).toDouble(),
+      );
+      _mapController.move(destino, 13);
+      Sesion.centroMapa = destino;
+      Sesion.zoomMapa = zoomUbicacion;
+    } else {
+      _mapController.move(_centroNavarra, 8.5);
+      Sesion.centroMapa = _centroNavarra;
+      Sesion.zoomMapa = 8.5;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final fechaFormateada = DateFormat('dd/MM/yyyy').format(widget.dia);
@@ -511,6 +529,25 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                     ),
             ),
           ),
+        // 5. BOTÓN FLOTANTE ABAJO A LA IZQUIERDA (UBICACIÓN ACTUAL O INICIAL)
+        Positioned(
+          left: 16,
+          bottom: 16,
+          child: FloatingActionButton(
+            heroTag: 'btn_ubicacion_mapa',
+            mini: true,
+            backgroundColor: Colors.white,
+            foregroundColor: Colors.red.shade800,
+            elevation: 4,
+            onPressed: _centrarEnUbicacionActualOInicial,
+            child: Icon(
+              widget.miUbicacion != null
+                  ? Icons.my_location_rounded
+                  : Icons.explore_rounded,
+              size: 20,
+            ),
+          ),
+        ),
       ],
     );
   }
