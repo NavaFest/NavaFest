@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:navarrafest/services/api_service.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'fiesta_item.dart';
 
@@ -84,10 +85,11 @@ Future<bool> comprobarYAvisarUbicacion(BuildContext context) async {
 }
 
 Future<void> abrirRuta(BuildContext context, double lat, double lon,{VoidCallback? onUbicacionActiva,}) async {
-  final tieneUbicacion = await comprobarYAvisarUbicacion(context);
-  if (!tieneUbicacion) return;
-
-  onUbicacionActiva?.call();
+  if (!kIsWeb) {
+    final tieneUbicacion = await comprobarYAvisarUbicacion(context);
+    if (!tieneUbicacion) return;
+    onUbicacionActiva?.call();
+  }
   
   final url = Uri.parse(
     'https://www.google.com/maps/dir/?api=1'
