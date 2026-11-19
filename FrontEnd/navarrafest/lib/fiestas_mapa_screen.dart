@@ -126,7 +126,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
         (ubicacion.latitude as num).toDouble(),
         (ubicacion.longitude as num).toDouble(),
       );
-      _mapController.move(destino, 13);
+      _mapController.move(destino, 12);
       Sesion.centroMapa = destino;
       Sesion.zoomMapa = zoomUbicacion;
     } else {
@@ -190,6 +190,12 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           )
           .toList();
     }
+    int maxAsistentesDia = 0;
+    for (final f in widget.fiestas) {
+      if (f.numAsistentes > maxAsistentesDia) {
+        maxAsistentesDia = f.numAsistentes;
+      }
+    }
 
     return Stack(
       children: [
@@ -244,26 +250,52 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                   final elegido = m.idMunicipio == _seleccionadoId;
                   final gente = personas(m);
 
+                  const double tamanoSinFiesta = 18.0;
+                  const double tamanoMinFiesta = 24.0;
+                  const double tamanoMaxFiesta = 46.0;
+
                   Color color;
                   double tamano;
+                  bool destacarFuerte = false;
+
                   if (!activo) {
                     color = elegido
                         ? Colors.grey.shade800
                         : Colors.grey.shade500;
-                    tamano = 18;
-                  } else if (gente == 0) {
-                    color = Colors.orange.shade400;
-                    tamano = 30;
-                  } else if (gente <= 2) {
-                    color = _rojo;
-                    tamano = 38;
+                    tamano = tamanoSinFiesta;
                   } else {
-                    color = const Color(0xFF7B0000);
-                    tamano = 46;
-                  }
-                  if (elegido) tamano += 8;
+                    final asistentesEfectivos = gente > 0 ? gente : 0;
+                    final double ratio = maxAsistentesDia > 0
+                        ? (asistentesEfectivos / maxAsistentesDia).clamp(
+                            0.0,
+                            1.0,
+                          )
+                        : 0.0;
 
-                  final caja = activo || elegido ? tamano + 10 : 32.0;
+                    tamano =
+                        tamanoMinFiesta +
+                        ratio * (tamanoMaxFiesta - tamanoMinFiesta);
+
+                    color =
+                        Color.lerp(
+                          const Color(
+                            0xFFEF5350,
+                          ), // Rojo vivo suave (evita el rosa claro)
+                          const Color(
+                            0xFF9E0B0F,
+                          ), // Rojo intenso profundo (evita el casi negro)
+                          ratio,
+                        ) ??
+                        _rojo;
+
+                    if (maxAsistentesDia > 0 && ratio >= 0.65) {
+                      destacarFuerte = true;
+                    }
+                  }
+
+                  if (elegido) tamano += 6.0;
+
+                  final caja = tamano + 12.0;
 
                   return Marker(
                     point: LatLng(m.latitud, m.longitud),
@@ -274,39 +306,29 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                       behavior: HitTestBehavior.opaque,
                       onTap: () => _seleccionar(m),
                       child: Stack(
+                        alignment: Alignment.bottomCenter,
                         children: [
-                          Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Icon(
-                              Icons.location_on_rounded,
-                              size: tamano,
-                              color: color,
-                            ),
-                          ),
-                          if (gente > 0)
-                            Positioned(
-                              top: 0,
-                              right: 0,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 1,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: color, width: 1.5),
-                                ),
-                                child: Text(
-                                  '$gente',
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.bold,
-                                    color: color,
+                          if (destacarFuerte || elegido)
+                            Container(
+                              width: tamano * 0.72,
+                              height: tamano * 0.72,
+                              margin: EdgeInsets.only(bottom: tamano * 0.14),
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: color.withOpacity(0.35),
+                                    blurRadius: 10,
+                                    spreadRadius: 2,
                                   ),
-                                ),
+                                ],
                               ),
                             ),
+                          Icon(
+                            Icons.location_on_rounded,
+                            size: tamano,
+                            color: color,
+                          ),
                         ],
                       ),
                     ),

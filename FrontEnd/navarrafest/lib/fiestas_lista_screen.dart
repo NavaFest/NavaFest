@@ -17,6 +17,8 @@ import 'fiesta_item.dart';
 import 'fiesta_card.dart';
 import 'municipio_item.dart';
 
+enum _CriterioOrdenLista { distancia, asistentes }
+
 class ListaFiestasScreen extends StatefulWidget {
   const ListaFiestasScreen({super.key});
 
@@ -30,6 +32,21 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
   Position? _miUbicacion;
   StreamSubscription<ServiceStatus>? _gpsStatusSubscription;
   Map<int, RutaInfo> _rutasPorMunicipio = {};
+
+  _CriterioOrdenLista? _criterioOrdenManual;
+
+  _CriterioOrdenLista get _criterioOrdenActivo {
+    if (_criterioOrdenManual != null) {
+      if (_criterioOrdenManual == _CriterioOrdenLista.distancia &&
+          _miUbicacion == null) {
+        return _CriterioOrdenLista.asistentes;
+      }
+      return _criterioOrdenManual!;
+    }
+    return _miUbicacion != null
+        ? _CriterioOrdenLista.distancia
+        : _CriterioOrdenLista.asistentes;
+  }
 
   static const String baseUrl = 'https://navafest.onrender.com/fiestas';
 
@@ -200,9 +217,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
 
       final List<dynamic> data = json.decode(utf8.decode(response.bodyBytes));
       setState(() {
-        _fiestasReales = data
-            .map((item) => FiestaItem.fromJson(item))
-            .toList();
+        _fiestasReales = data.map((item) => FiestaItem.fromJson(item)).toList();
         _cargando = false;
       });
     } catch (e) {
@@ -218,42 +233,109 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
     _calcularRutasCarretera();
   }
 
+  double _distanciaEnMetros(FiestaItem f) {
+    if (_miUbicacion == null) return double.infinity;
+    final ruta = _rutasPorMunicipio[f.idMunicipio];
+    if (ruta != null) return ruta.km * 1000.0;
+    return Geolocator.distanceBetween(
+      _miUbicacion!.latitude,
+      _miUbicacion!.longitude,
+      f.latitud,
+      f.longitud,
+    );
+  }
+
   void _ordenarLista() {
     if (_fiestasReales.isEmpty) return;
 
-    setState(() {
-      if (_miUbicacion != null) {
-        // 1. SI TENEMOS GPS: Ordenar por cercanía (MVP 3)
-        _fiestasReales.sort((a, b) {
-          final rutaA = _rutasPorMunicipio[a.idMunicipio];
-          final rutaB = _rutasPorMunicipio[b.idMunicipio];
+    final criterio = _criterioOrdenActivo;
 
-          // Si ambos tienen distancia por carretera, ordenamos por km reales
-          if (rutaA != null && rutaB != null) {
-            return rutaA.km.compareTo(rutaB.km);
+    setState(() {
+      if (criterio == _CriterioOrdenLista.distancia && _miUbicacion != null) {
+        // 1. Ordenar por cercanía
+        _fiestasReales.sort((a, b) {
+          final cmpDist = _distanciaEnMetros(a)
+              .compareTo(_distanciaEnMetros(b));
+          if (cmpDist != 0) return cmpDist;
+          return b.numAsistentes.compareTo(a.numAsistentes);
+        });
+      } else if (criterio == _CriterioOrdenLista.asistentes) {
+        // 2. Ordenar por número de asistentes (mayor a menor)
+        _fiestasReales.sort((a, b) {
+          final cmpAsist = b.numAsistentes.compareTo(a.numAsistentes);
+          if (cmpAsist != 0) return cmpAsist;
+          if (_miUbicacion != null) {
+            return _distanciaEnMetros(a).compareTo(_distanciaEnMetros(b));
           }
-          // Respaldo instantáneo en línea recta mientras responde el servidor
-          double distA = Geolocator.distanceBetween(
-            _miUbicacion!.latitude,
-            _miUbicacion!.longitude,
-            a.latitud,
-            a.longitud,
-          );
-          double distB = Geolocator.distanceBetween(
-            _miUbicacion!.latitude,
-            _miUbicacion!.longitude,
-            b.latitud,
-            b.longitud,
-          );
-          return distA.compareTo(distB);
+          return a.nombreMunicipio.compareTo(b.nombreMunicipio);
         });
       } else {
-        // 2. SI NO HAY GPS: Ordenar alfabéticamente por municipio
+        // 3. Respaldo si no hay GPS ni criterio activo: alfabéticamente
         _fiestasReales.sort(
           (a, b) => a.nombreMunicipio.compareTo(b.nombreMunicipio),
         );
       }
     });
+  }
+
+  Widget _construirCabeceraLista() {
+    final tieneUbicacion = _miUbicacion != null;
+    final activo = _criterioOrdenActivo;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 4.0),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Municipios con fiestas (${_fiestasReales.length})',
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+          ),
+          ChoiceChip(
+            visualDensity: VisualDensity.compact,
+            label: const Text('Cercanía', style: TextStyle(fontSize: 12)),
+            avatar: const Icon(Icons.near_me_rounded, size: 14),
+            selected: activo == _CriterioOrdenLista.distancia && tieneUbicacion,
+            selectedColor: Colors.red.shade50,
+            labelStyle: TextStyle(
+              color: activo == _CriterioOrdenLista.distancia && tieneUbicacion
+                  ? Colors.red.shade800
+                  : Colors.grey.shade700,
+              fontWeight: FontWeight.w600,
+            ),
+            onSelected: tieneUbicacion
+                ? (_) {
+                    _criterioOrdenManual = _CriterioOrdenLista.distancia;
+                    _ordenarLista();
+                  }
+                : null,
+          ),
+          const SizedBox(width: 6),
+          ChoiceChip(
+            visualDensity: VisualDensity.compact,
+            label: const Text('Asistentes', style: TextStyle(fontSize: 12)),
+            avatar: const Icon(Icons.groups_rounded, size: 14),
+            selected: activo == _CriterioOrdenLista.asistentes,
+            selectedColor: Colors.red.shade50,
+            labelStyle: TextStyle(
+              color: activo == _CriterioOrdenLista.asistentes
+                  ? Colors.red.shade800
+                  : Colors.grey.shade700,
+              fontWeight: FontWeight.w600,
+            ),
+            onSelected: (_) {
+              _criterioOrdenManual = _CriterioOrdenLista.asistentes;
+              _ordenarLista();
+            },
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _calcularRutasCarretera() async {
@@ -563,14 +645,14 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
 
   void _escucharCambiosGPS() {
     if (kIsWeb) return;
-    
+
     _gpsStatusSubscription = Geolocator.getServiceStatusStream().listen((
       status,
     ) {
       if (!mounted) return;
 
       if (status == ServiceStatus.disabled) {
-        // El usuario ha apagado el GPS del móvil: limpiamos círculo azul, distancias y ordenamos A-Z
+        // El usuario ha apagado el GPS del móvil: limpiamos círculo azul, distancias y reordenamos
         setState(() {
           _miUbicacion = null;
           _rutasPorMunicipio.clear();
@@ -730,27 +812,11 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
           ? _construirMapa()
           : Stack(
               children: [
-                // 1. Contenido principal de la lista (Columna con la fecha, el título y el ListView)
+                // 1. Contenido principal de la lista (Columna con la fecha, el filtro y el ListView)
                 Column(
                   children: [
                     _construirTarjetaFecha(fechaFormateada),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20.0,
-                        vertical: 4.0,
-                      ),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Municipios con fiestas (${_fiestasReales.length})',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-                    ),
+                    _construirCabeceraLista(),
                     Expanded(
                       child: _cargando
                           ? Center(
