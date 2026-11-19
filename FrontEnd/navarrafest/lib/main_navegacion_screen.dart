@@ -101,44 +101,55 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               label: 'Cómo llegar',
             ),
             BottomNavigationBarItem(
-              // Soporte inteligente para Base64 o URLs que ya usa tu proyecto
-              icon: CircleAvatar(
-                radius: 12,
-                backgroundColor: Colors.grey.shade200,
-                backgroundImage: (_avatarUrl != null && _avatarUrl!.isNotEmpty)
-                    ? (_avatarUrl!.startsWith('data:image') ||
-                              !_avatarUrl!.startsWith('http'))
-                          ? MemoryImage(
-                              base64Decode(
-                                _avatarUrl!.contains(',')
-                                    ? _avatarUrl!.split(',').last
-                                    : _avatarUrl!,
-                              ),
-                            ) as ImageProvider
-                          : NetworkImage(_avatarUrl!) as ImageProvider
-                    : null,
-                child: (_avatarUrl == null || _avatarUrl!.isEmpty)
-                    ? const Icon(Icons.person, size: 16, color: Colors.grey)
-                    : null,
+              icon: ValueListenableBuilder<String?>(
+                valueListenable: Sesion.avatarNotifier,
+                builder: (context, avatarUrl, _) {
+                  final tieneAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
+                  return CircleAvatar(
+                    radius: 12,
+                    backgroundColor: Colors.grey.shade200,
+                    backgroundImage: tieneAvatar
+                        ? (avatarUrl.startsWith('data:image') ||
+                                  !avatarUrl.startsWith('http'))
+                              ? MemoryImage(
+                                  base64Decode(
+                                    avatarUrl.contains(',')
+                                        ? avatarUrl.split(',').last
+                                        : avatarUrl,
+                                  ),
+                                ) as ImageProvider
+                              : NetworkImage(avatarUrl) as ImageProvider
+                        : null,
+                    child: !tieneAvatar
+                        ? const Icon(Icons.person, size: 16, color: Colors.grey)
+                        : null,
+                  );
+                },
               ),
-              activeIcon: CircleAvatar(
-                radius: 12,
-                backgroundColor: Colors.red.shade100,
-                backgroundImage: (_avatarUrl != null && _avatarUrl!.isNotEmpty)
-                    ? (_avatarUrl!.startsWith('data:image') ||
-                              !_avatarUrl!.startsWith('http'))
-                          ? MemoryImage(
-                              base64Decode(
-                                _avatarUrl!.contains(',')
-                                    ? _avatarUrl!.split(',').last
-                                    : _avatarUrl!,
-                              ),
-                            ) as ImageProvider
-                          : NetworkImage(_avatarUrl!) as ImageProvider
-                    : null,
-                child: (_avatarUrl == null || _avatarUrl!.isEmpty)
-                    ? const Icon(Icons.person, size: 16, color: Colors.red)
-                    : null,
+              activeIcon: ValueListenableBuilder<String?>(
+                valueListenable: Sesion.avatarNotifier,
+                builder: (context, avatarUrl, _) {
+                  final tieneAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
+                  return CircleAvatar(
+                    radius: 12,
+                    backgroundColor: Colors.red.shade100,
+                    backgroundImage: tieneAvatar
+                        ? (avatarUrl.startsWith('data:image') ||
+                                  !avatarUrl.startsWith('http'))
+                              ? MemoryImage(
+                                  base64Decode(
+                                    avatarUrl.contains(',')
+                                        ? avatarUrl.split(',').last
+                                        : avatarUrl,
+                                  ),
+                                ) as ImageProvider
+                              : NetworkImage(avatarUrl) as ImageProvider
+                        : null,
+                    child: !tieneAvatar
+                        ? const Icon(Icons.person, size: 16, color: Colors.red)
+                        : null,
+                  );
+                },
               ),
               label: 'Perfil',
             ),

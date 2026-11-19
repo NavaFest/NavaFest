@@ -44,6 +44,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
     if (perfil != null) {
       Sesion.rol = perfil['rol'];
+      Sesion.avatarNotifier.value = perfil['avatar_url'];
       if (mounted) {
         setState(() {
           _nombreController.text = perfil['nombre'] ?? '';
@@ -412,6 +413,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
       if (exito) {
         // Recargamos los datos del perfil para pintar la nueva foto
         await _cargarDatosPerfil();
+        Sesion.avatarNotifier.value = _avatarUrl;
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -444,6 +446,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
         _avatarUrl = null;
         _cargando = false;
       });
+      Sesion.avatarNotifier.value = null;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Foto de perfil eliminada.'),

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,6 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class Sesion {
   static String? token;
   static String? rol;
+  static final ValueNotifier<String?> avatarNotifier = ValueNotifier<String?>(
+    null,
+  );
   static bool avisoUbicacionOmitido = false;
   static DateTime fechaSeleccionada = DateTime(2027, 1, 1);
   static bool vistaMapa = false;
@@ -253,6 +257,7 @@ class ApiService {
   static Future<void> cerrarSesion() async {
     Sesion.token = null;
     Sesion.rol = null;
+    Sesion.avatarNotifier.value = null;
     Sesion.avisoUbicacionOmitido = false;
     Sesion.fechaSeleccionada = DateTime(2027, 1, 1);
     Sesion.vistaMapa = false;
