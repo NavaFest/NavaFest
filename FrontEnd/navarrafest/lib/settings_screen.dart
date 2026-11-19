@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:image_picker/image_picker.dart';
 
 import 'admin_screen.dart';
@@ -112,19 +113,27 @@ class _AjustesScreenState extends State<AjustesScreen> {
       'https://mail.google.com/mail/?view=cm&fs=1&to=$destinatario&su=$asunto&body=$cuerpo',
     );
 
-    if (kIsWeb) {
-      await launchUrl(gmailWebUrl, mode: LaunchMode.externalApplication);
-      return;
-    }
-
     final Uri mailtoUrl = Uri.parse(
       'mailto:$destinatario?subject=$asunto&body=$cuerpo',
     );
 
+    final bool esDispositivoMovil = !kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.iOS ||
+        defaultTargetPlatform == TargetPlatform.android;
+
+    // En ordenador (Web escritorio) abrimos Gmail Web directamente
+    if (!esDispositivoMovil) {
+      await launchUrl(gmailWebUrl, mode: LaunchMode.externalApplication);
+      return;
+    }
+
+    // En iPhone / Android (Web móvil o App nativa) lanzamos mailto: para abrir la app de correo con el mensaje
     try {
       final bool lanzado = await launchUrl(
         mailtoUrl,
-        mode: LaunchMode.externalApplication,
+        mode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
       );
 
       if (!lanzado) {
