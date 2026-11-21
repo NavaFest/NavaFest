@@ -20,6 +20,7 @@ class FiestasMapaView extends StatefulWidget {
   final DateTime dia;
   final VoidCallback onChanged;
   final VoidCallback? onSeleccionarFecha;
+  final ValueChanged<DateTime>? onCambiarFechaDirecta;
 
   final dynamic miUbicacion;
   final Map<int, RutaInfo> rutasPorMunicipio;
@@ -32,6 +33,7 @@ class FiestasMapaView extends StatefulWidget {
     required this.dia,
     required this.onChanged,
     this.onSeleccionarFecha,
+    this.onCambiarFechaDirecta,
     this.miUbicacion,
     this.rutasPorMunicipio = const {},
   });
@@ -279,10 +281,10 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                     color =
                         Color.lerp(
                           const Color(
-                            0xFFEF5350,
+                            0xFFE53935,
                           ), // Rojo vivo suave (evita el rosa claro)
                           const Color(
-                            0xFF9E0B0F,
+                            0xFF7F0000,
                           ), // Rojo intenso profundo (evita el casi negro)
                           ratio,
                         ) ??
@@ -548,6 +550,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                       longitud: seleccionado.longitud,
                       dia: widget.dia,
                       fiestas: fiestasDeOtrasFechas,
+                      onSeleccionarFiesta: widget.onCambiarFechaDirecta,
                     ),
             ),
           ),
@@ -582,13 +585,14 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
   final double longitud;
   final DateTime dia;
   final List<FiestaItem> fiestas;
-
+  final ValueChanged<DateTime>? onSeleccionarFiesta;
   const _MunicipioSinFiestaCard({
     required this.nombre,
     required this.latitud,
     required this.longitud,
     required this.dia,
     required this.fiestas,
+    this.onSeleccionarFiesta,
   });
 
   @override
@@ -685,25 +689,49 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
               for (final f in fiestas) ...[
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6.0),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.event_rounded,
-                        size: 16,
-                        color: Colors.red.shade800,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      final fechaInicio = DateTime.tryParse(f.fechaInicio);
+                      if (fechaInicio != null && onSeleccionarFiesta != null) {
+                        onSeleccionarFiesta!(fechaInicio);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10.0,
+                        vertical: 8.0,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${f.nombreFiesta}: ${f.rangoFechasFormateado}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.grey.shade800,
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.event_rounded,
+                            size: 16,
+                            color: Colors.red.shade800,
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${f.nombreFiesta}: ${f.rangoFechasFormateado}',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.red.shade800,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 13,
+                            color: Colors.red.shade800,
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ],
