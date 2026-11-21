@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:navarrafest/services/admin_service.dart';
 
 import 'admin_screen.dart';
@@ -87,22 +90,25 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'NavarraFest',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            Text(
-              ' • Admin • Usuarios',
-              style: TextStyle(
-                fontWeight: FontWeight.w300,
-                fontSize: 16,
-                color: Colors.white70,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Text(
+                'NavarraFest',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
-            ),
-          ],
+              Text(
+                ' • Admin • Usuarios',
+                style: TextStyle(
+                  fontWeight: FontWeight.w300,
+                  fontSize: 16,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -128,6 +134,42 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
         onPressed: () => _abrirFormulario(),
       ),
       body: _cuerpo(),
+    );
+  }
+
+  Widget _construirAvatarUsuario(dynamic avatarDato, bool esAdmin) {
+    final String? avatarUrl = avatarDato?.toString();
+    final bool tieneAvatar = avatarUrl != null && avatarUrl.trim().isNotEmpty;
+
+    ImageProvider? imagen;
+    if (tieneAvatar) {
+      if (avatarUrl.startsWith('data:image') || !avatarUrl.startsWith('http')) {
+        try {
+          final base64Limpio = avatarUrl.contains(',')
+              ? avatarUrl.split(',').last
+              : avatarUrl;
+          imagen = MemoryImage(base64Decode(base64Limpio));
+        } catch (_) {
+          imagen = null;
+        }
+      } else {
+        imagen = NetworkImage(avatarUrl);
+      }
+    }
+
+    return CircleAvatar(
+      radius: 22,
+      backgroundColor: esAdmin ? Colors.red.shade50 : Colors.grey.shade100,
+      backgroundImage: imagen,
+      child: imagen == null
+          ? Icon(
+              esAdmin
+                  ? Icons.admin_panel_settings_rounded
+                  : Icons.person_rounded,
+              color: esAdmin ? Colors.red.shade800 : Colors.grey.shade700,
+              size: 22,
+            )
+          : null,
     );
   }
 
@@ -176,7 +218,7 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
 
     return ListView.builder(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
       itemCount: _usuarios.length,
       itemBuilder: (context, i) {
         final u = _usuarios[i];
@@ -203,20 +245,7 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
                 horizontal: 16,
                 vertical: 8,
               ),
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: esAdmin ? Colors.red.shade50 : Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  esAdmin
-                      ? Icons.admin_panel_settings_rounded
-                      : Icons.person_rounded,
-                  color: esAdmin ? Colors.red.shade800 : Colors.grey.shade700,
-                  size: 24,
-                ),
-              ),
+              leading: _construirAvatarUsuario(u['avatar_url'], esAdmin),
               title: Text(
                 u['nombre_usuario'] ?? '',
                 style: const TextStyle(
@@ -232,6 +261,8 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
                   children: [
                     Text(
                       u['email'] ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.grey.shade600,
                         fontSize: 13,
@@ -337,7 +368,7 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
   }
 }
 
-// Formulario de usuario con cabecera limpia
+// Formulario de usuario con cabecera dinámica y gestión de avatar
 class FormularioUsuarioScreen extends StatefulWidget {
   final Map<String, dynamic>? usuario;
   const FormularioUsuarioScreen({super.key, this.usuario});
@@ -357,6 +388,8 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
   String? _sexo;
   DateTime? _fechaNacimiento;
   String _rol = 'usuario';
+  String? _avatarUrl;
+  bool _avatarModificado = false;
   bool _guardando = false;
 
   bool get _esNuevo => widget.usuario == null;
@@ -372,6 +405,8 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
       _emailCtrl.text = u['email'] ?? '';
       _usuarioCtrl.text = u['nombre_usuario'] ?? '';
       _sexo = u['sexo'];
+      _rol = u['rol'] ?? 'usuario';
+      _avatarUrl = u['avatar_url']?.toString();
       if (u['fecha_nacimiento'] != null) {
         _fechaNacimiento = DateTime.parse(u['fecha_nacimiento']);
       }
@@ -387,6 +422,116 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
     _usuarioCtrl.dispose();
     _contrasenaCtrl.dispose();
     super.dispose();
+  }
+
+  void _mostrarOpcionesAvatar() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Actualizar Foto de Perfil',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 20),
+              ListTile(
+                leading: Icon(
+                  Icons.camera_alt_rounded,
+                  color: Colors.red.shade800,
+                ),
+                title: const Text('Hacer una foto'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _seleccionarImagen(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.photo_library_rounded,
+                  color: Colors.red.shade800,
+                ),
+                title: const Text('Elegir de la galería'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _seleccionarImagen(ImageSource.gallery);
+                },
+              ),
+              if (_avatarUrl != null && _avatarUrl!.isNotEmpty) ...[
+                const Divider(),
+                ListTile(
+                  leading: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Colors.red,
+                  ),
+                  title: const Text(
+                    'Eliminar foto actual',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() {
+                      _avatarUrl = null;
+                      _avatarModificado = true;
+                    });
+                  },
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _seleccionarImagen(ImageSource origen) async {
+    final ImagePicker picker = ImagePicker();
+    final XFile? imagen = await picker.pickImage(
+      source: origen,
+      maxWidth: 600,
+      maxHeight: 600,
+      imageQuality: 80,
+    );
+
+    if (imagen == null) return;
+
+    final bytes = await imagen.readAsBytes();
+    if (bytes.length > 5 * 1024 * 1024) {
+      if (!mounted) return;
+      mostrarAviso(
+        context,
+        'La imagen es demasiado pesada. El límite es 5 MB.',
+        ok: false,
+      );
+      return;
+    }
+
+    final base64Str = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    if (!mounted) return;
+    setState(() {
+      _avatarUrl = base64Str;
+      _avatarModificado = true;
+    });
+  }
+
+  ImageProvider? _resolverAvatarProvider() {
+    if (_avatarUrl == null || _avatarUrl!.trim().isEmpty) return null;
+    final valor = _avatarUrl!.trim();
+    if (valor.startsWith('data:image') || !valor.startsWith('http')) {
+      try {
+        final limpio = valor.contains(',') ? valor.split(',').last : valor;
+        return MemoryImage(base64Decode(limpio));
+      } catch (_) {
+        return null;
+      }
+    }
+    return NetworkImage(valor);
   }
 
   Future<void> _elegirFecha() async {
@@ -428,12 +573,23 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
     if (_esNuevo) {
       datos['contrasena'] = _contrasenaCtrl.text.trim();
       datos['rol'] = _rol;
-      if (datos.values.any((v) => v == null || v.toString().isEmpty)) {
+      if (_avatarUrl != null && _avatarUrl!.isNotEmpty) {
+        datos['avatar_url'] = _avatarUrl;
+      }
+
+      final camposObligatorios = Map<String, dynamic>.from(datos)
+        ..remove('avatar_url');
+      if (camposObligatorios.values.any(
+        (v) => v == null || v.toString().isEmpty,
+      )) {
         mostrarAviso(context, 'Rellena todos los campos', ok: false);
         return;
       }
     } else {
       datos.removeWhere((k, v) => v == null || v.toString().isEmpty);
+      if (_avatarModificado) {
+        datos['avatar_url'] = _avatarUrl ?? '';
+      }
     }
 
     setState(() => _guardando = true);
@@ -492,25 +648,32 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final imagenAvatar = _resolverAvatarProvider();
+
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'NavarraFest',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            Text(
-              ' • Admin • Usuarios',
-              style: TextStyle(
-                fontWeight: FontWeight.w300,
-                fontSize: 16,
-                color: Colors.white70,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'NavarraFest',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
-            ),
-          ],
+              Text(
+                _esNuevo
+                    ? ' • Admin • Nuevo Usuario'
+                    : ' • Admin • Editar Usuario',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w300,
+                  fontSize: 16,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -538,21 +701,46 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade800,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.admin_panel_settings_rounded,
-                    color: Colors.white,
-                    size: 36,
+                GestureDetector(
+                  onTap: _mostrarOpcionesAvatar,
+                  child: Stack(
+                    children: [
+                      CircleAvatar(
+                        radius: 44,
+                        backgroundColor: Colors.red.shade50,
+                        backgroundImage: imagenAvatar,
+                        child: imagenAvatar == null
+                            ? Icon(
+                                Icons.person_outline_rounded,
+                                size: 46,
+                                color: Colors.red.shade800,
+                              )
+                            : null,
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade800,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 2),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  _esNuevo ? 'Crear usuario (admin)' : 'Editar usuario',
+                  _esNuevo ? 'Crear usuario' : 'Editar usuario',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.bold,
@@ -591,47 +779,55 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
                             borderRadius: BorderRadius.circular(16),
                           ),
                           contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 10,
+                            horizontal: 8,
                           ),
+                          minLeadingWidth: 20,
+                          horizontalTitleGap: 6,
                           leading: Icon(
                             Icons.calendar_today_rounded,
                             color: Colors.red.shade800,
-                            size: 20,
+                            size: 18,
                           ),
                           title: Text(
                             _fechaNacimiento == null
-                                ? 'Fecha de nac.'
+                                ? 'Fecha nac.'
                                 : fechaVer(_fechaNacimiento!),
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: _fechaNacimiento == null
                                   ? Colors.grey.shade600
                                   : Colors.black87,
-                              fontSize: 13,
+                              fontSize: 12,
                             ),
-                            overflow: TextOverflow.ellipsis,
                           ),
                           onTap: _elegirFecha,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 14),
                         child: DropdownButtonFormField<String>(
                           initialValue: _sexo,
+                          isExpanded: true,
                           decoration: InputDecoration(
                             labelText: 'Sexo',
                             prefixIcon: Icon(
                               Icons.wc_rounded,
                               color: Colors.red.shade800,
-                              size: 20,
+                              size: 18,
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 34,
                             ),
                             filled: true,
                             fillColor: Colors.grey.shade100,
                             contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 15,
+                              horizontal: 8,
+                              vertical: 14,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
@@ -655,7 +851,9 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
                                   value: s,
                                   child: Text(
                                     s,
-                                    style: const TextStyle(fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 12),
                                   ),
                                 ),
                               )
@@ -681,6 +879,7 @@ class _FormularioUsuarioScreenState extends State<FormularioUsuarioScreen> {
                     margin: const EdgeInsets.only(bottom: 20),
                     child: DropdownButtonFormField<String>(
                       initialValue: _rol,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: 'Rol',
                         prefixIcon: Icon(

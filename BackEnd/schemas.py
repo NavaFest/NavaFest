@@ -105,6 +105,7 @@ class AsistenciaOut(BaseModel):  # un dia concreto al que voy
 
 class AdminUsuarioCreate(UsuarioCreate):  #admin usuario
     rol: str = "usuario"
+    avatar_url: Optional[str] = None
 
 
 class CambioRol(BaseModel):  # lo que manda un admin para cambiar el rol 

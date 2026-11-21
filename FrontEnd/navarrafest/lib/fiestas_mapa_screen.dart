@@ -47,6 +47,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
   static const Color _rojo = Color(0xFFC62828);
 
   final MapController _mapController = MapController();
+  bool _encuadreInicialHecho = false;
   int? _seleccionadoId = Sesion.municipioSeleccionadoId;
   List<List<LatLng>> _poligonosNavarra = [];
 
@@ -123,19 +124,27 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
   void _centrarEnUbicacionActualOInicial() {
     final ubicacion = widget.miUbicacion;
     if (ubicacion != null) {
-      const double zoomUbicacion = 8;
       final destino = LatLng(
         (ubicacion.latitude as num).toDouble(),
         (ubicacion.longitude as num).toDouble(),
       );
       _mapController.move(destino, 12);
       Sesion.centroMapa = destino;
-      Sesion.zoomMapa = zoomUbicacion;
-    } else {
-      _mapController.move(_centroNavarra, 8.5);
-      Sesion.centroMapa = _centroNavarra;
-      Sesion.zoomMapa = 8.5;
+      Sesion.zoomMapa = 12;
+      return;
     }
+
+    final double anchoPantalla = MediaQuery.sizeOf(context).width;
+    // En móviles estrechos (~360-412px) usamos ~7.4-7.6; en pantallas más anchas sube ligeramente
+    final double zoomAdaptable = ((anchoPantalla / 400.0) * 7.5).clamp(
+      7.2,
+      8.2,
+    );
+    const centroEncuadre = LatLng(42.85, -1.65);
+
+    _mapController.move(centroEncuadre, zoomAdaptable);
+    Sesion.centroMapa = centroEncuadre;
+    Sesion.zoomMapa = zoomAdaptable;
   }
 
   @override
@@ -207,11 +216,19 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           options: MapOptions(
             initialCenter: Sesion.centroMapa,
             initialZoom: Sesion.zoomMapa,
-            minZoom: 8,
+            minZoom: 7.6,
             maxZoom: 17,
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
+            onMapReady: () {
+              if (!_encuadreInicialHecho && widget.miUbicacion == null) {
+                _encuadreInicialHecho = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _centrarEnUbicacionActualOInicial();
+                });
+              }
+            },
             onPositionChanged: (camera, hasGesture) {
               Sesion.centroMapa = camera.center!;
               Sesion.zoomMapa = camera.zoom!;
@@ -443,16 +460,18 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
           ),
         ),
 
-        // 3. TARJETA FLOTANTE DE FECHA
+        // 3. TARJETA FLOTANTE DE FECHA (con separación adaptable y sin overflow)
         Positioned(
-          top: 65,
+          top:
+              68 +
+              (MediaQuery.sizeOf(context).height * 0.014).clamp(10.0, 22.0),
           left: 16,
           right: 16,
           child: Center(
             child: Container(
               constraints: const BoxConstraints(maxWidth: 420),
               padding: const EdgeInsets.symmetric(
-                horizontal: 20.0,
+                horizontal: 14.0,
                 vertical: 10.0,
               ),
               decoration: BoxDecoration(
@@ -467,39 +486,47 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                 ],
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisSize: MainAxisSize.max,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Fecha seleccionada',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.grey[500],
-                          fontWeight: FontWeight.w500,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Fecha seleccionada',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.grey[500],
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        fechaFormateada,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red.shade800,
+                        const SizedBox(height: 2),
+                        Text(
+                          fechaFormateada,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.red.shade800,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 20),
+                  const SizedBox(width: 10),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.red.shade50,
                       foregroundColor: Colors.red.shade800,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
+                        horizontal: 12,
                         vertical: 8,
                       ),
                       shape: RoundedRectangleBorder(
@@ -509,6 +536,8 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                     icon: const Icon(Icons.calendar_month_rounded, size: 16),
                     label: const Text(
                       'Cambiar',
+                      maxLines: 1,
+                      softWrap: false,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
@@ -554,22 +583,26 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                     ),
             ),
           ),
-        // 5. BOTÓN FLOTANTE ABAJO A LA IZQUIERDA (UBICACIÓN ACTUAL O INICIAL)
+        // 5. BOTÓN FLOTANTE COMPACTO EN LA ESQUINA INFERIOR IZQUIERDA
         Positioned(
-          left: 16,
-          bottom: 16,
-          child: FloatingActionButton(
-            heroTag: 'btn_ubicacion_mapa',
-            mini: true,
-            backgroundColor: Colors.white,
-            foregroundColor: Colors.red.shade800,
-            elevation: 4,
-            onPressed: _centrarEnUbicacionActualOInicial,
-            child: Icon(
-              widget.miUbicacion != null
-                  ? Icons.my_location_rounded
-                  : Icons.explore_rounded,
-              size: 20,
+          left: 12,
+          bottom: 12 + MediaQuery.paddingOf(context).bottom,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: FloatingActionButton(
+              heroTag: 'btn_ubicacion_mapa',
+              backgroundColor: Colors.white,
+              foregroundColor: Colors.red.shade800,
+              elevation: 4,
+              shape: const CircleBorder(),
+              onPressed: _centrarEnUbicacionActualOInicial,
+              child: Icon(
+                widget.miUbicacion != null
+                    ? Icons.my_location_rounded
+                    : Icons.explore_rounded,
+                size: 18,
+              ),
             ),
           ),
         ),
@@ -602,17 +635,17 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20.0),
+        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -621,39 +654,41 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
               children: [
                 Icon(
                   Icons.location_on_rounded,
-                  size: 20,
+                  size: 18,
                   color: Colors.red.shade800,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     nombre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF111111),
                     ),
                   ),
                 ),
-                // boton coche como llegar
                 BotonComoLlegar(latitud: latitud, longitud: longitud),
               ],
             ),
-            const SizedBox(height: 10),
-
+            const SizedBox(height: 6),
             Row(
               children: [
                 Icon(
                   Icons.event_busy_rounded,
-                  size: 16,
+                  size: 15,
                   color: Colors.grey[500],
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     'Sin fiestas el $fecha',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12,
                       fontStyle: FontStyle.italic,
                       fontWeight: FontWeight.w600,
                       color: Colors.grey.shade700,
@@ -662,56 +697,46 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-
+            const SizedBox(height: 8),
             if (fiestas.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4.0),
-                child: Text(
-                  'No hay fiestas registradas en todo el año para este municipio.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey.shade600,
-                    fontStyle: FontStyle.italic,
-                  ),
+              Text(
+                'No hay fiestas registradas en todo el año para este municipio.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                  fontStyle: FontStyle.italic,
                 ),
               )
             else ...[
               Text(
                 'Otras fechas de sus fiestas:',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: Colors.grey.shade800,
                 ),
               ),
-              const SizedBox(height: 8),
-              for (final f in fiestas) ...[
+              const SizedBox(height: 4),
+              for (final f in fiestas)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 6.0),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () {
-                      final fechaInicio = DateTime.tryParse(f.fechaInicio);
-                      if (fechaInicio != null && onSeleccionarFiesta != null) {
-                        onSeleccionarFiesta!(fechaInicio);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10.0,
-                        vertical: 8.0,
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.event_rounded,
+                        size: 14,
+                        color: Colors.red.shade800,
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.red.shade50,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.event_rounded,
-                            size: 16,
-                            color: Colors.red.shade800,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${f.nombreFiesta}: ${f.rangoFechasFormateado}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.grey.shade800,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -734,7 +759,6 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
             ],
           ],
         ),

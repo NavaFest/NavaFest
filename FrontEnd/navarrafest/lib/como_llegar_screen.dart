@@ -193,106 +193,112 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
                 });
                 focusNode.unfocus();
               },
-              fieldViewBuilder: (
-                context,
-                textEditingController,
-                fieldFocusNode,
-                onFieldSubmitted,
-              ) {
-                return ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: textEditingController,
-                  builder: (context, value, _) {
-                    final tieneTexto = value.text.isNotEmpty;
-                    return TextField(
-                      controller: textEditingController,
-                      focusNode: fieldFocusNode,
-                      onChanged: (_) {
-                        // Si edita a mano tras haber pulsado GPS, limpiamos las coordenadas
-                        if (esOrigen && _origenCoordenadasGps != null) {
-                          _origenCoordenadasGps = null;
-                        } else if (!esOrigen &&
-                            _destinoCoordenadasGps != null) {
-                          _destinoCoordenadasGps = null;
-                        }
-                      },
-                      style: TextStyle(
-                        color: tieneTexto
-                            ? Colors.red.shade800
-                            : Colors.grey.shade600,
-                        fontWeight:
-                            tieneTexto ? FontWeight.bold : FontWeight.normal,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'Buscar municipio o usar GPS...',
-                        hintStyle: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontWeight: FontWeight.normal,
-                          fontSize: 14,
-                        ),
-                        prefixIcon: Icon(
-                          icon,
-                          color: Colors.red.shade800,
-                          size: 20,
-                        ),
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (tieneTexto)
-                              IconButton(
-                                icon: const Icon(
-                                  Icons.clear_rounded,
-                                  size: 20,
-                                  color: Colors.grey,
+              fieldViewBuilder:
+                  (
+                    context,
+                    textEditingController,
+                    fieldFocusNode,
+                    onFieldSubmitted,
+                  ) {
+                    return ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: textEditingController,
+                      builder: (context, value, _) {
+                        final tieneTexto = value.text.isNotEmpty;
+                        return TextField(
+                          controller: textEditingController,
+                          focusNode: fieldFocusNode,
+                          onChanged: (_) {
+                            // Si edita a mano tras haber pulsado GPS, limpiamos las coordenadas
+                            if (esOrigen && _origenCoordenadasGps != null) {
+                              _origenCoordenadasGps = null;
+                            } else if (!esOrigen &&
+                                _destinoCoordenadasGps != null) {
+                              _destinoCoordenadasGps = null;
+                            }
+                          },
+                          style: TextStyle(
+                            color: tieneTexto
+                                ? Colors.red.shade800
+                                : Colors.grey.shade600,
+                            fontWeight: tieneTexto
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: 'Buscar municipio o usar GPS...',
+                            hintStyle: TextStyle(
+                              color: Colors.grey.shade500,
+                              fontWeight: FontWeight.normal,
+                              fontSize: 14,
+                            ),
+                            prefixIcon: Icon(
+                              icon,
+                              color: Colors.red.shade800,
+                              size: 20,
+                            ),
+                            suffixIcon: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (tieneTexto)
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.clear_rounded,
+                                      size: 20,
+                                      color: Colors.grey,
+                                    ),
+                                    tooltip: 'Limpiar',
+                                    onPressed: () {
+                                      textEditingController.clear();
+                                      setState(() {
+                                        if (esOrigen) {
+                                          _origenCoordenadasGps = null;
+                                        } else {
+                                          _destinoCoordenadasGps = null;
+                                        }
+                                      });
+                                    },
+                                  ),
+                                IconButton(
+                                  icon: Icon(
+                                    Icons.my_location,
+                                    color: Colors.red.shade800,
+                                  ),
+                                  tooltip: 'Usar mi ubicación actual',
+                                  onPressed: () => _obtenerUbicacionGPS(
+                                    controller,
+                                    focusNode,
+                                    esOrigen,
+                                  ),
                                 ),
-                                tooltip: 'Limpiar',
-                                onPressed: () {
-                                  textEditingController.clear();
-                                  setState(() {
-                                    if (esOrigen) {
-                                      _origenCoordenadasGps = null;
-                                    } else {
-                                      _destinoCoordenadasGps = null;
-                                    }
-                                  });
-                                },
-                              ),
-                            IconButton(
-                              icon: Icon(
-                                Icons.my_location,
-                                color: Colors.red.shade800,
-                              ),
-                              tooltip: 'Usar mi ubicación actual',
-                              onPressed: () => _obtenerUbicacionGPS(
-                                controller,
-                                focusNode,
-                                esOrigen,
+                                const SizedBox(width: 4),
+                              ],
+                            ),
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: Colors.grey.shade300,
                               ),
                             ),
-                            const SizedBox(width: 4),
-                          ],
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(color: Colors.grey.shade300),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                            color: Colors.red.shade800,
-                            width: 1.5,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: Colors.grey.shade300,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide(
+                                color: Colors.red.shade800,
+                                width: 1.5,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      },
                     );
                   },
-                );
-              },
               optionsViewBuilder: (context, onSelected, options) {
                 return Align(
                   alignment: Alignment.topLeft,
@@ -388,15 +394,18 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
                       esOrigen: false,
                     ),
                     const SizedBox(height: 32),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 52,
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 52),
                       child: ElevatedButton.icon(
                         onPressed: _planificarViajeEnGoogleMaps,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.red.shade800,
                           foregroundColor: Colors.white,
                           elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -404,12 +413,18 @@ class _ComoLlegarScreenState extends State<ComoLlegarScreen> {
                         icon: const Icon(
                           Icons.map_rounded,
                           color: Colors.white,
+                          size: 20,
                         ),
-                        label: const Text(
-                          'Planificar Viaje (Google Maps)',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                        label: const Flexible(
+                          child: Text(
+                            'Planificar Viaje (Maps)',
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),

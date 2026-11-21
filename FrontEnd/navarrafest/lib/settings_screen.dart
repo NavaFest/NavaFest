@@ -117,7 +117,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
       'mailto:$destinatario?subject=$asunto&body=$cuerpo',
     );
 
-    final bool esDispositivoMovil = !kIsWeb ||
+    final bool esDispositivoMovil =
+        !kIsWeb ||
         defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.android;
 
@@ -494,22 +495,25 @@ class _AjustesScreenState extends State<AjustesScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'NavarraFest',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            const Text(
-              ' • Perfil y Ajustes',
-              style: TextStyle(
-                fontWeight: FontWeight.w300,
-                fontSize: 16,
-                color: Colors.white70,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Text(
+                'NavarraFest',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
-            ),
-          ],
+              Text(
+                ' • Perfil y Ajustes',
+                style: TextStyle(
+                  fontWeight: FontWeight.w300,
+                  fontSize: 16,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -636,24 +640,24 @@ class _AjustesScreenState extends State<AjustesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.badge_outlined,
-                                color: Colors.red.shade800,
+                          Icon(
+                            Icons.badge_outlined,
+                            color: Colors.red.shade800,
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'Datos Personales',
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black87,
                               ),
-                              const SizedBox(width: 10),
-                              const Text(
-                                'Datos Personales',
-                                style: TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                           IconButton(
                             icon: Icon(
@@ -778,7 +782,7 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
                 // 3. Sección de Contacto
                 Container(
-                  padding: const EdgeInsets.all(24.0),
+                  padding: const EdgeInsets.all(20.0),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(24),
@@ -794,25 +798,32 @@ class _AjustesScreenState extends State<AjustesScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            Icons.mail_outline_rounded,
-                            color: Colors.red.shade800,
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2.0),
+                            child: Icon(
+                              Icons.mail_outline_rounded,
+                              color: Colors.red.shade800,
+                            ),
                           ),
                           const SizedBox(width: 10),
-                          const Text(
-                            '¿Falta tu pueblo o hay algún error?',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
+                          const Expanded(
+                            child: Text(
+                              '¿Falta tu pueblo o hay algún error?',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black87,
+                                height: 1.25,
+                              ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Escríbenos para añadir las fiestas de tu localidad o corregir cualquier fecha incorrecta:',
+                        'Pulsa el bóton para enviarnos un correo y añadir las fiestas de tu localidad o corregir cualquier dato incorrecto:',
                         style: TextStyle(
                           fontSize: 13,
                           color: Colors.grey[600],
@@ -824,7 +835,11 @@ class _AjustesScreenState extends State<AjustesScreen> {
                         onTap: _enviarCorreoSoporte,
                         borderRadius: BorderRadius.circular(14),
                         child: Container(
-                          padding: const EdgeInsets.all(12),
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.red.shade50,
                             borderRadius: BorderRadius.circular(14),
@@ -839,12 +854,17 @@ class _AjustesScreenState extends State<AjustesScreen> {
                                 color: Colors.red.shade800,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                'Enviar correo a navarrafest@gmail.com',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.red.shade800,
+                              Flexible(
+                                child: Text(
+                                  'Enviar correo a navarrafest@gmail.com',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.red.shade800,
+                                  ),
                                 ),
                               ),
                             ],

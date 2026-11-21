@@ -44,10 +44,7 @@ class _MisFiestasScreenState extends State<MisFiestasScreen> {
     final List<Map<String, dynamic>> resultado = agrupadas.entries.map((entry) {
       final fechasOrdenadas = [...entry.value]
         ..sort((a, b) => parseFecha(a).compareTo(parseFecha(b)));
-      return {
-        'nombre': entry.key,
-        'fechas': fechasOrdenadas,
-      };
+      return {'nombre': entry.key, 'fechas': fechasOrdenadas};
     }).toList();
 
     if (mounted) {
@@ -72,22 +69,25 @@ class _MisFiestasScreenState extends State<MisFiestasScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'NavarraFest',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            const Text(
-              ' • Mis Fiestas',
-              style: TextStyle(
-                fontWeight: FontWeight.w300,
-                fontSize: 16,
-                color: Colors.white70,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Text(
+                'NavarraFest',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
-            ),
-          ],
+              Text(
+                ' • Mis Fiestas',
+                style: TextStyle(
+                  fontWeight: FontWeight.w300,
+                  fontSize: 16,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -126,12 +126,20 @@ class _MisFiestasScreenState extends State<MisFiestasScreen> {
                             color: Colors.red.shade800,
                           ),
                           const SizedBox(width: 10),
-                          const Text(
-                            'Mis Estadísticas de Fiestas',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: const Text(
+                                'Mis Estadísticas de Fiestas',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -172,58 +180,94 @@ class _MisFiestasScreenState extends State<MisFiestasScreen> {
                             )
                           : Column(
                               children: _misFiestasAgrupadas.map((fiesta) {
-                                final List<String> fechas =
-                                    List<String>.from(fiesta['fechas'] ?? []);
+                                final List<String> fechas = List<String>.from(
+                                  fiesta['fechas'] ?? [],
+                                );
                                 return Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.grey.shade50,
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Colors.grey.shade200,
+                                    ),
                                   ),
-                                  child: ListTile(
-                                    leading: Icon(
-                                      Icons.check_circle_rounded,
-                                      color: Colors.green.shade600,
-                                    ),
-                                    title: Text(
-                                      fiesta['nombre'] ?? '',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    subtitle: Padding(
-                                      padding: const EdgeInsets.only(top: 4.0),
-                                      child: Text(
-                                        fechas.join('  ·  '),
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey[600],
-                                        ),
-                                      ),
-                                    ),
-                                    trailing: fechas.length > 1
-                                        ? Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 4,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 2.0,
                                             ),
-                                            decoration: BoxDecoration(
-                                              color: Colors.red.shade50,
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
+                                            child: Icon(
+                                              Icons.check_circle_rounded,
+                                              color: Colors.green.shade600,
+                                              size: 20,
                                             ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
                                             child: Text(
-                                              '${fechas.length} días',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.red.shade800,
+                                              fiesta['nombre'] ?? '',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 14,
+                                                height: 1.25,
                                               ),
                                             ),
-                                          )
-                                        : null,
-                                    dense: true,
+                                          ),
+                                          if (fechas.length > 1) ...[
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 4,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: Colors.red.shade50,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                '${fechas.length} días',
+                                                maxLines: 1,
+                                                softWrap: false,
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Colors.red.shade800,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                      if (fechas.isNotEmpty) ...[
+                                        const SizedBox(height: 6),
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 30.0,
+                                          ),
+                                          child: Text(
+                                            fechas.join('  ·  '),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: Colors.grey[600],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 );
                               }).toList(),

@@ -283,55 +283,77 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
     final activo = _criterioOrdenActivo;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 4.0),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              'Municipios con fiestas (${_fiestasReales.length})',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
+          Text(
+            'Municipios con fiestas (${_fiestasReales.length})',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
             ),
           ),
-          ChoiceChip(
-            visualDensity: VisualDensity.compact,
-            label: const Text('Cercanía', style: TextStyle(fontSize: 12)),
-            avatar: const Icon(Icons.near_me_rounded, size: 14),
-            selected: activo == _CriterioOrdenLista.distancia && tieneUbicacion,
-            selectedColor: Colors.red.shade50,
-            labelStyle: TextStyle(
-              color: activo == _CriterioOrdenLista.distancia && tieneUbicacion
-                  ? Colors.red.shade800
-                  : Colors.grey.shade700,
-              fontWeight: FontWeight.w600,
-            ),
-            onSelected: tieneUbicacion
-                ? (_) {
-                    _criterioOrdenManual = _CriterioOrdenLista.distancia;
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: const Text(
+                    'Cercanía',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  avatar: const Icon(Icons.near_me_rounded, size: 14),
+                  selected:
+                      activo == _CriterioOrdenLista.distancia && tieneUbicacion,
+                  selectedColor: Colors.red.shade50,
+                  labelStyle: TextStyle(
+                    color:
+                        activo == _CriterioOrdenLista.distancia &&
+                            tieneUbicacion
+                        ? Colors.red.shade800
+                        : Colors.grey.shade700,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: tieneUbicacion
+                      ? (_) {
+                          _criterioOrdenManual = _CriterioOrdenLista.distancia;
+                          _ordenarLista();
+                        }
+                      : null,
+                ),
+                const SizedBox(width: 8),
+                ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: const Text(
+                    'Asistentes',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  avatar: const Icon(Icons.groups_rounded, size: 14),
+                  selected: activo == _CriterioOrdenLista.asistentes,
+                  selectedColor: Colors.red.shade50,
+                  labelStyle: TextStyle(
+                    color: activo == _CriterioOrdenLista.asistentes
+                        ? Colors.red.shade800
+                        : Colors.grey.shade700,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  onSelected: (_) {
+                    _criterioOrdenManual = _CriterioOrdenLista.asistentes;
                     _ordenarLista();
-                  }
-                : null,
-          ),
-          const SizedBox(width: 6),
-          ChoiceChip(
-            visualDensity: VisualDensity.compact,
-            label: const Text('Asistentes', style: TextStyle(fontSize: 12)),
-            avatar: const Icon(Icons.groups_rounded, size: 14),
-            selected: activo == _CriterioOrdenLista.asistentes,
-            selectedColor: Colors.red.shade50,
-            labelStyle: TextStyle(
-              color: activo == _CriterioOrdenLista.asistentes
-                  ? Colors.red.shade800
-                  : Colors.grey.shade700,
-              fontWeight: FontWeight.w600,
+                  },
+                ),
+              ],
             ),
-            onSelected: (_) {
-              _criterioOrdenManual = _CriterioOrdenLista.asistentes;
-              _ordenarLista();
-            },
           ),
         ],
       ),
@@ -376,97 +398,121 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
 
   Future<void> _seleccionarFecha(BuildContext context) async {
     DateTime focusedDay = _fechaSeleccionada;
+    final screenSize = MediaQuery.sizeOf(context);
 
     await showDialog(
       context: context,
       builder: (context) {
         return Dialog(
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 24,
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(24),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Selecciona una fecha',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                TableCalendar(
-                  locale: 'es_ES',
-                  startingDayOfWeek: StartingDayOfWeek.monday,
-                  firstDay: DateTime(2025, 1, 1),
-                  lastDay: DateTime(2030, 12, 31),
-                  focusedDay: focusedDay,
-                  selectedDayPredicate: (day) =>
-                      isSameDay(_fechaSeleccionada, day),
-                  onDaySelected: (selectedDay, newFocusedDay) {
-                    Navigator.pop(context);
-                    _filtrarFiestasPorDia(selectedDay);
-                  },
-                  onPageChanged: (newFocusedDay) {
-                    focusedDay = newFocusedDay;
-                  },
-                  headerStyle: const HeaderStyle(
-                    formatButtonVisible: false,
-                    titleCentered: true,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 380,
+              maxHeight: screenSize.height * 0.82,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Selecciona una fecha',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
-                  calendarStyle: const CalendarStyle(
-                    selectedDecoration: BoxDecoration(
-                      color: Color(0xFFC62828),
-                      shape: BoxShape.circle,
-                    ),
-                    todayDecoration: BoxDecoration(
-                      color: Color(0xFFFFCDD2),
-                      shape: BoxShape.circle,
-                    ),
-                    todayTextStyle: TextStyle(
-                      color: Color(0xFFC62828),
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  calendarBuilders: CalendarBuilders(
-                    defaultBuilder: (context, day, focusedDay) {
-                      final normalizedDay = DateTime(
-                        day.year,
-                        day.month,
-                        day.day,
-                      );
-                      if (_diasConFiesta.contains(normalizedDay)) {
-                        return Container(
-                          margin: const EdgeInsets.all(6.0),
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: Colors.green,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${day.day}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        );
-                      }
-                      return null;
+                  const SizedBox(height: 10),
+                  TableCalendar(
+                    locale: 'es_ES',
+                    startingDayOfWeek: StartingDayOfWeek.monday,
+                    firstDay: DateTime(2025, 1, 1),
+                    lastDay: DateTime(2030, 12, 31),
+                    focusedDay: focusedDay,
+                    rowHeight: 38,
+                    daysOfWeekHeight: 22,
+                    selectedDayPredicate: (day) =>
+                        isSameDay(_fechaSeleccionada, day),
+                    onDaySelected: (selectedDay, newFocusedDay) {
+                      Navigator.pop(context);
+                      _filtrarFiestasPorDia(selectedDay);
                     },
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text(
-                    'Cancelar',
-                    style: TextStyle(
-                      color: Colors.grey,
-                      fontWeight: FontWeight.w600,
+                    onPageChanged: (newFocusedDay) {
+                      focusedDay = newFocusedDay;
+                    },
+                    headerStyle: const HeaderStyle(
+                      formatButtonVisible: false,
+                      titleCentered: true,
+                      titleTextStyle: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      headerPadding: EdgeInsets.symmetric(vertical: 6),
+                    ),
+                    calendarStyle: const CalendarStyle(
+                      cellMargin: EdgeInsets.all(2.0),
+                      selectedDecoration: BoxDecoration(
+                        color: Color(0xFFC62828),
+                        shape: BoxShape.circle,
+                      ),
+                      todayDecoration: BoxDecoration(
+                        color: Color(0xFFFFCDD2),
+                        shape: BoxShape.circle,
+                      ),
+                      todayTextStyle: TextStyle(
+                        color: Color(0xFFC62828),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    calendarBuilders: CalendarBuilders(
+                      defaultBuilder: (context, day, focusedDay) {
+                        final normalizedDay = DateTime(
+                          day.year,
+                          day.month,
+                          day.day,
+                        );
+                        if (_diasConFiesta.contains(normalizedDay)) {
+                          return Container(
+                            margin: const EdgeInsets.all(3.0),
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: Colors.green,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${day.day}',
+                              maxLines: 1,
+                              softWrap: false,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          );
+                        }
+                        return null;
+                      },
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text(
+                      'Cancelar',
+                      style: TextStyle(
+                        color: Colors.grey,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -479,7 +525,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
       child: Container(
         constraints: const BoxConstraints(maxWidth: 420),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 12.0),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
@@ -495,48 +541,59 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Fecha seleccionada',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.grey[500],
-                    fontWeight: FontWeight.w500,
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Fecha seleccionada',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.grey[500],
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  fechaFormateada,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.red.shade800,
+                  const SizedBox(height: 2),
+                  Text(
+                    fechaFormateada,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.red.shade800,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(width: 20),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade50,
-                foregroundColor: Colors.red.shade800,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
+            const SizedBox(width: 10),
+            Flexible(
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red.shade50,
+                  foregroundColor: Colors.red.shade800,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                icon: const Icon(Icons.calendar_month_rounded, size: 16),
+                label: const Text(
+                  'Cambiar',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                 ),
+                onPressed: () => _seleccionarFecha(context),
               ),
-              icon: const Icon(Icons.calendar_month_rounded, size: 16),
-              label: const Text(
-                'Cambiar',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-              onPressed: () => _seleccionarFecha(context),
             ),
           ],
         ),
@@ -546,26 +603,37 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
 
   Widget _construirBotonCambioVista() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 8.0),
+      padding: EdgeInsets.fromLTRB(
+        16.0,
+        8.0,
+        16.0,
+        10.0 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Center(
         child: SizedBox(
-          width: 220,
-          height: 48,
+          width: 182,
+          height: 42,
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.white,
               foregroundColor: Colors.red.shade800,
               elevation: 3,
               shadowColor: Colors.black.withOpacity(0.15),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
                 side: BorderSide(color: Colors.red.shade200),
               ),
             ),
-            icon: Icon(_vistaMapa ? Icons.list_rounded : Icons.map_rounded),
+            icon: Icon(
+              _vistaMapa ? Icons.list_rounded : Icons.map_rounded,
+              size: 19,
+            ),
             label: Text(
               _vistaMapa ? 'Ver en Lista' : 'Ver en Mapa',
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              maxLines: 1,
+              softWrap: false,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
             ),
             onPressed: () {
               setState(() {
