@@ -320,6 +320,8 @@ class ApiService {
 
     await cerrarSesion();
 
+    await Future.delayed(const Duration(milliseconds: 300));
+
     final context = navigatorKey.currentContext;
     if (context != null && context.mounted) {
       await showDialog(
