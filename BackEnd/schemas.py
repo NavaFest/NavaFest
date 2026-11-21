@@ -46,7 +46,7 @@ class UsuarioOut(BaseModel):  # lo que la API devuelve postLogin o postRegistro
     email: str
     nombre: str 
     apellido1: str 
-    apellido2: str
+    apellido2: Optional[str] = None
     sexo: str
     fecha_nacimiento:date
     rol: str  

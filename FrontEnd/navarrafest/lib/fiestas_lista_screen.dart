@@ -794,6 +794,7 @@ class _ListaFiestasScreenState extends State<ListaFiestasScreen>
           dia: _fechaSeleccionada,
           onChanged: _refrescar,
           onSeleccionarFecha: () => _seleccionarFecha(context),
+          onCambiarFechaDirecta: (nuevaFecha) => _filtrarFiestasPorDia(nuevaFecha),
           miUbicacion: _miUbicacion,
           rutasPorMunicipio: _rutasPorMunicipio,
         ),

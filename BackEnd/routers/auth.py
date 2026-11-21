@@ -212,7 +212,8 @@ def login(datos: LoginRequest):
     if not contrasena_correcta:
         raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
 
-    contenido_token = {"sub": str(usuario.id_usuario), "exp": time.time() + 3600}
+    # 10 días de duración (60s * 60m * 24h * 10d = 864.000 segundos)
+    contenido_token = {"sub": str(usuario.id_usuario), "exp": time.time() + (60 * 60 * 24 * 10)}
     token = jwt.encode(contenido_token, SECRET_KEY, algorithm="HS256")
 
     return {"access_token": token, "token_type": "bearer"}
