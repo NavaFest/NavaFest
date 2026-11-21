@@ -6,6 +6,7 @@ import 'login_screen.dart';
 import 'register_screen.dart';
 import 'main_navegacion_screen.dart';
 import 'services/api_service.dart';
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   // 2. Obligatorio para inicializar servicios nativos y de red antes de runApp
@@ -29,6 +30,7 @@ class NavaFestApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'NavaFest',
       debugShowCheckedModeBanner: false,
 

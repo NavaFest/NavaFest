@@ -4,6 +4,8 @@ import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../main.dart';
+
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -83,6 +85,9 @@ class ApiService {
 
       if (response.statusCode == 200) {
         return jsonDecode(response.body);
+      } else if (response.statusCode == 401) {
+        await manejarSesionCaducada();
+        return [];
       } else {
         print('❌ Error al obtener fiestas: ${response.statusCode}');
         return [];
@@ -104,6 +109,10 @@ class ApiService {
       // Muestra en la consola de Flutter el código y la respuesta del servidor
       print('STATUS ASISTENCIA: ${r.statusCode}');
       print('BODY ASISTENCIA: ${r.body}');
+      if (r.statusCode == 401) {
+        await manejarSesionCaducada();
+        return false;
+      }
       return r.statusCode == 200 || r.statusCode == 201;
     } catch (e) {
       print('❌ Error de conexión: $e');
@@ -119,6 +128,10 @@ class ApiService {
         Uri.parse('$baseUrl/fiestas/$idFiesta/asistencia?fecha=$dia'),
         headers: {'Authorization': 'Bearer ${Sesion.token}'},
       );
+      if (r.statusCode == 401) {
+        await manejarSesionCaducada();
+        return false;
+      }
       return r.statusCode == 200 || r.statusCode == 204;
     } catch (e) {
       print('❌ Error de conexión: $e');
@@ -193,6 +206,9 @@ class ApiService {
             'fecha': fecha,
           };
         }).toList();
+      } else if (response.statusCode == 401) {
+        await manejarSesionCaducada();
+        return [];
       } else {
         print('❌ Error obteniendo mis asistencias: ${response.statusCode}');
         return [];
@@ -223,7 +239,8 @@ class ApiService {
       } else if (response.statusCode == 400) {
         return 'La contraseña actual no es correcta';
       } else if (response.statusCode == 401) {
-        return 'Tu sesión ha caducado, vuelve a iniciar sesión';
+        await manejarSesionCaducada();
+        return null;
       } else {
         return 'Error al cambiar la contraseña (${response.statusCode})';
       }
@@ -247,7 +264,10 @@ class ApiService {
         },
         body: jsonEncode(datosNuevos),
       );
-
+      if (response.statusCode == 401) {
+        await manejarSesionCaducada();
+        return false;
+      }
       return response.statusCode == 200;
     } catch (e) {
       print('Error al editar perfil: $e');
@@ -292,6 +312,53 @@ class ApiService {
     return false;
   }
 
+  static bool _mostrandoAvisoCaducidad = false;
+
+  static Future<void> manejarSesionCaducada() async {
+    if (_mostrandoAvisoCaducidad) return;
+    _mostrandoAvisoCaducidad = true;
+
+    await cerrarSesion();
+
+    final context = navigatorKey.currentContext;
+    if (context != null && context.mounted) {
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          title: const Row(
+            children: [
+              Icon(Icons.lock_clock, color: Color(0xFFE51400)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text('Sesión caducada', style: TextStyle(fontSize: 18)),
+              ),
+            ],
+          ),
+          content: const Text(
+            'Llevas mucho tiempo sin iniciar sesión. Por tu seguridad, debes volver a iniciar sesión.',
+          ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFE51400),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Iniciar sesión'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    navigatorKey.currentState?.pushNamedAndRemoveUntil('/', (route) => false);
+    _mostrandoAvisoCaducidad = false;
+  }
+
   static Future<Map<String, dynamic>?> obtenerMiPerfil() async {
     try {
       // Si la variable rápida está vacía, intentamos recuperarla de la memoria
@@ -310,6 +377,8 @@ class ApiService {
 
       if (response.statusCode == 200) {
         return jsonDecode(utf8.decode(response.bodyBytes));
+      } else if (response.statusCode == 401) {
+        await manejarSesionCaducada();
       }
       return null;
     } catch (e) {
@@ -330,6 +399,9 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         return jsonDecode(utf8.decode(response.bodyBytes));
+      } else if (response.statusCode == 401) {
+        await manejarSesionCaducada();
+        return null;
       }
       print('❌ Error al obtener municipios: ${response.statusCode}');
       return null;
@@ -383,6 +455,9 @@ class ApiService {
 
       if (response.statusCode == 200) {
         return jsonDecode(utf8.decode(response.bodyBytes));
+      } else if (response.statusCode == 401) {
+        await manejarSesionCaducada();
+        return null;
       }
 
       print('❌ Error al obtener todas las fiestas: ${response.statusCode}');
@@ -431,6 +506,9 @@ class ApiService {
         });
 
         return mapaRutas;
+      } else if (response.statusCode == 401) {
+        await manejarSesionCaducada();
+        return {};
       } else {
         print(
           '❌ Error calculando rutas: ${response.statusCode} ${response.body}',
