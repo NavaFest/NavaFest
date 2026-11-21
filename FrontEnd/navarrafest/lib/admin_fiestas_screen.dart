@@ -75,22 +75,25 @@ class _AdminFiestasScreenState extends State<AdminFiestasScreen> {
     return Scaffold(
       backgroundColor: Colors.grey.shade50,
       appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'NavarraFest',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            Text(
-              ' • Admin • Fiestas',
-              style: TextStyle(
-                fontWeight: FontWeight.w300,
-                fontSize: 16,
-                color: Colors.white70,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Text(
+                'NavarraFest',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
-            ),
-          ],
+              Text(
+                ' • Admin • Fiestas',
+                style: TextStyle(
+                  fontWeight: FontWeight.w300,
+                  fontSize: 16,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -431,22 +434,27 @@ class _FormularioFiestaScreenState extends State<FormularioFiestaScreen> {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
       appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'NavarraFest',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
-            ),
-            Text(
-              ' • Admin • Fiestas',
-              style: TextStyle(
-                fontWeight: FontWeight.w300,
-                fontSize: 16,
-                color: Colors.white70,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'NavarraFest',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
-            ),
-          ],
+              Text(
+                _esNueva
+                    ? ' • Admin • Nueva Fiesta'
+                    : ' • Admin • Editar Fiesta',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w300,
+                  fontSize: 16,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
         ),
         backgroundColor: Colors.red.shade800,
         foregroundColor: Colors.white,
@@ -491,6 +499,7 @@ class _FormularioFiestaScreenState extends State<FormularioFiestaScreen> {
                       const SizedBox(height: 16),
                       Text(
                         _esNueva ? 'Nueva fiesta' : 'Editar fiesta',
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,

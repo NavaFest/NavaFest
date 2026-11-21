@@ -27,13 +27,13 @@ def listar_usuarios(admin: Usuario = Depends(get_admin_actual)):
 def crear_usuario(datos: AdminUsuarioCreate, admin: Usuario = Depends(get_admin_actual)):
     db = SessionLocal()
     try:
-        #evitar duplciaados 
+        # evitar duplicados
         if db.query(Usuario).filter(Usuario.email == datos.email).first():
             raise HTTPException(status_code=400, detail="Email ya registrado")
         if db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first():
             raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
 
-        #encriptar y guardar
+        # encriptar y guardar
         hash_bytes = bcrypt.hashpw(datos.contrasena.encode("utf-8"), bcrypt.gensalt())
         nuevo = Usuario(
             nombre_usuario=datos.nombre_usuario,
@@ -45,6 +45,7 @@ def crear_usuario(datos: AdminUsuarioCreate, admin: Usuario = Depends(get_admin_
             sexo=datos.sexo,
             fecha_nacimiento=datos.fecha_nacimiento,
             rol=datos.rol,
+            avatar_url=datos.avatar_url,
         )
         db.add(nuevo)
         db.commit()
@@ -62,7 +63,7 @@ def editar_usuario(id_usuario: int, datos: UsuarioUpdate, admin: Usuario = Depen
         if usuario is None:
             raise HTTPException(status_code=404, detail="Usuario no encontrado")
 
-        ##evitar duplciaados 
+        # evitar duplicados
         if datos.email is not None and datos.email != usuario.email:
             if db.query(Usuario).filter(Usuario.email == datos.email).first():
                 raise HTTPException(status_code=400, detail="Email ya registrado")
@@ -71,7 +72,7 @@ def editar_usuario(id_usuario: int, datos: UsuarioUpdate, admin: Usuario = Depen
             if db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first():
                 raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
             usuario.nombre_usuario = datos.nombre_usuario
-            
+
         if datos.sexo is not None:
             usuario.sexo = datos.sexo
         if datos.nombre is not None:
@@ -82,13 +83,14 @@ def editar_usuario(id_usuario: int, datos: UsuarioUpdate, admin: Usuario = Depen
             usuario.apellido2 = datos.apellido2
         if datos.fecha_nacimiento is not None:
             usuario.fecha_nacimiento = datos.fecha_nacimiento
+        if datos.avatar_url is not None:
+            usuario.avatar_url = datos.avatar_url if datos.avatar_url != "" else None
 
         db.commit()
         db.refresh(usuario)
         return usuario
     finally:
         db.close()
-
 
 @router.put("/usuarios/{id_usuario}/rol", response_model=AdminUsuarioOut)  # PUT /admin/usuarios/5/rol  hacer admin o quitar admin
 def cambiar_rol(id_usuario: int, datos: CambioRol, admin: Usuario = Depends(get_admin_actual)):
