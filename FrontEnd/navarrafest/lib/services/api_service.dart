@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:latlong2/latlong.dart';
+import '../login_screen.dart';
 
 import '../main.dart';
 
@@ -357,7 +358,10 @@ class ApiService {
       );
     }
 
-    navigatorKey.currentState?.pushNamedAndRemoveUntil('/', (route) => false);
+    navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
     _mostrandoAvisoCaducidad = false;
   }
 

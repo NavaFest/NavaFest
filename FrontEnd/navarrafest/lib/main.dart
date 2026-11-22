@@ -45,12 +45,11 @@ class NavaFestApp extends StatelessWidget {
 
       theme: ThemeData(primarySwatch: Colors.red, useMaterial3: false),
 
-      // Ruta inicial al abrir la app
-      initialRoute: haySesion ? '/festividades' : '/',
+      // Pantalla inicial directa según si hay sesión (sin apilar LoginScreen debajo)
+      home: haySesion ? const MainNavigationScreen() : const LoginScreen(),
 
-      // TABLA DE RUTAS NOMBRADAS
+      // TABLA DE RUTAS NOMBRADAS (sin '/', porque ya usamos 'home')
       routes: {
-        '/': (context) => const LoginScreen(),
         '/register': (context) => const RegisterScreen(),
         '/festividades': (context) => const MainNavigationScreen(),
       },

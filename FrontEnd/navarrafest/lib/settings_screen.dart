@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart'
 import 'package:image_picker/image_picker.dart';
 
 import 'admin_screen.dart';
+import 'login_screen.dart';
 
 class AjustesScreen extends StatefulWidget {
   const AjustesScreen({super.key, required List<dynamic> fiestasConfirmadas});
@@ -476,8 +477,11 @@ class _AjustesScreenState extends State<AjustesScreen> {
 
   Future<void> _cerrarSesion() async {
     await ApiService.cerrarSesion();
-    if (context.mounted) {
-      Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
+    if (mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        (route) => false,
+      );
     }
   }
 

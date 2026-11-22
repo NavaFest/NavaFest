@@ -188,12 +188,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
                                   if (exito) {
                                     if (context.mounted) {
-                                      Navigator.pushReplacement(
+                                      Navigator.pushNamedAndRemoveUntil(
                                         context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              const MainNavigationScreen(),
-                                        ),
+                                        '/festividades',
+                                        (route) => false,
                                       );
                                     }
                                   } else {

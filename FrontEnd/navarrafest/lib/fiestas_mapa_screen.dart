@@ -719,39 +719,48 @@ class _MunicipioSinFiestaCard extends StatelessWidget {
               const SizedBox(height: 4),
               for (final f in fiestas)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 4.0),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.event_rounded,
-                        size: 14,
-                        color: Colors.red.shade800,
+                  padding: const EdgeInsets.only(bottom: 6.0),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      final fechaInicio = DateTime.tryParse(f.fechaInicio);
+                      if (fechaInicio != null && onSeleccionarFiesta != null) {
+                        onSeleccionarFiesta!(fechaInicio);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10.0,
+                        vertical: 7.0,
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '${f.nombreFiesta}: ${f.rangoFechasFormateado}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.grey.shade800,
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.event_rounded,
+                            size: 14,
+                            color: Colors.red.shade800,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 6),
                           Expanded(
                             child: Text(
                               '${f.nombreFiesta}: ${f.rangoFechasFormateado}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 13,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Colors.red.shade800,
                               ),
                             ),
                           ),
+                          const SizedBox(width: 6),
                           Icon(
                             Icons.arrow_forward_ios_rounded,
-                            size: 13,
+                            size: 12,
                             color: Colors.red.shade800,
                           ),
                         ],
