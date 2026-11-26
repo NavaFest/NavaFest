@@ -53,11 +53,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
         return StatefulBuilder(
-          builder: (context, setState) {
+          builder: (dialogContext, setState) {
             return AlertDialog(
-              insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
@@ -188,7 +191,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     Expanded(
                       child: TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: () => Navigator.of(dialogContext).pop(),
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
@@ -226,30 +229,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                           try {
                             // LLAMADA ÚNICA AL ENDPOINT UNIFICADO DE VERIFICACIÓN Y REGISTRO
-                            final respuestaVerificacion = await http.post(
-                              Uri.parse(
-                                'https://navafest.onrender.com/auth/verificar-y-registrar',
-                              ),
-                              headers: {'Content-Type': 'application/json'},
-                              body: jsonEncode({
-                                'email': email,
-                                'codigo': codigoIngresado,
-                                'nombre_usuario': usuario,
-                                'contrasena': contrasena,
-                                'nombre': nombre,
-                                'apellido1': apellido1,
-                                'apellido2': apellido2.isNotEmpty
-                                    ? apellido2
-                                    : null,
-                                'sexo': sexo,
-                                'fecha_nacimiento': fechaNacimiento,
-                              }),
-                            );
+                            final resultado =
+                                await ApiService.verificarYRegistrarConBloqueo(
+                                  email: email,
+                                  codigo: codigoIngresado,
+                                  nombreUsuario: usuario,
+                                  contrasena: contrasena,
+                                  nombre: nombre,
+                                  apellido1: apellido1,
+                                  apellido2: apellido2,
+                                  sexo: sexo,
+                                  fechaNacimiento: fechaNacimiento,
+                                );
 
-                            if (respuestaVerificacion.statusCode == 200 ||
-                                respuestaVerificacion.statusCode == 201) {
-                              Navigator.of(context).pop(); // Cierra el modal
-
+                            if (resultado['ok'] == true) {
+                              if (dialogContext.mounted) {
+                                Navigator.of(dialogContext)
+                                    .pop(); // Cierra el modal
+                              }
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
@@ -261,16 +258,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 );
                                 Navigator.pop(context); // Vuelve al Login
                               }
-                            } else {
-                              final errorData = jsonDecode(
-                                respuestaVerificacion.body,
-                              );
+                            } else if (resultado['bloqueado'] == true) {
+                              // 5.º fallo: cierra la ventanita y te quedas en Crear cuenta con los datos
+                              if (dialogContext.mounted) {
+                                Navigator.of(dialogContext).pop();
+                              }
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
-                                    content: Text(
-                                      errorData['detail'] ?? 'El código de verificación es incorrecto.',
-                                    ),
+                                    content: Text(resultado['mensaje']),
+                                    backgroundColor: Colors.red.shade800,
+                                    duration: const Duration(seconds: 5),
+                                  ),
+                                );
+                              }
+                            } else {
+                              // Fallos 1 a 4: avisa de los intentos restantes sin cerrar el modal
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(resultado['mensaje']),
                                     backgroundColor: Colors.red,
                                   ),
                                 );
@@ -730,6 +737,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 backgroundColor: Colors.red,
                               ),
                             );
+                            return;
+                          }
+
+                          final avisoBloqueo =
+                              await ApiService.comprobarBloqueoVerificacion();
+                          if (avisoBloqueo != null) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(avisoBloqueo),
+                                  backgroundColor: Colors.red.shade800,
+                                ),
+                              );
+                            }
                             return;
                           }
 
