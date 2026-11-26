@@ -175,7 +175,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     _cargando = true;
                                   });
 
-                                  final exito = await ApiService.login(
+                                  final errorLogin = await ApiService.login(
                                     usuario,
                                     contrasena,
                                   );
@@ -186,7 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     });
                                   }
 
-                                  if (exito) {
+                                  if (errorLogin == null) {
                                     if (context.mounted) {
                                       Navigator.pushNamedAndRemoveUntil(
                                         context,
@@ -199,10 +199,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ScaffoldMessenger.of(
                                         context,
                                       ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Usuario o contraseña incorrectos',
-                                          ),
+                                        SnackBar(
+                                          content: Text(errorLogin),
+                                          backgroundColor: Colors.red.shade800,
                                         ),
                                       );
                                     }
