@@ -16,7 +16,6 @@ class UsuarioCreate(BaseModel):  # lo que el cliente manda para el registro
 class UsuarioUpdate(BaseModel):  # lo que el cliente manda para editar el perfil
     #opcional no hace falta actualizar todos los campos
     nombre_usuario: Optional[str] = None
-    email: Optional[str] = None
     nombre: Optional[str] = None
     apellido1: Optional[str] = None
     apellido2: Optional[str] = None
