@@ -25,8 +25,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
   _avatarUrl; // Almacenará el texto Base64 o la URL antigua si existiera
 
   final TextEditingController _nombreController = TextEditingController();
-  final TextEditingController _apellidosController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _apellido1Controller = TextEditingController();
+  final TextEditingController _apellido2Controller = TextEditingController();
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordActualController =
       TextEditingController();
@@ -50,10 +50,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
       if (mounted) {
         setState(() {
           _nombreController.text = perfil['nombre'] ?? '';
-          _apellidosController.text =
-              '${perfil['apellido1'] ?? ''} ${perfil['apellido2'] ?? ''}'
-                  .trim();
-          _emailController.text = perfil['email'] ?? '';
+          _apellido1Controller.text = perfil['apellido1'] ?? '';
+          _apellido2Controller.text = perfil['apellido2'] ?? '';
           _usernameController.text = perfil['nombre_usuario'] ?? '';
           _avatarUrl = perfil['avatar_url'];
           _cargando = false;
@@ -65,39 +63,33 @@ class _AjustesScreenState extends State<AjustesScreen> {
   }
 
   Future<void> _guardarCambiosPerfil() async {
-    final apellidos = _apellidosController.text.trim().split(' ');
-    final apellido1 = apellidos.isNotEmpty ? apellidos[0] : '';
-    final apellido2 = apellidos.length > 1
-        ? apellidos.sublist(1).join(' ')
-        : '';
+    final apellido1 = _apellido1Controller.text.trim();
+    final apellido2 = _apellido2Controller.text.trim();
 
     final exito = await ApiService.editarPerfil({
       "nombre": _nombreController.text.trim(),
       "apellido1": apellido1,
-      "apellido2": apellido2,
-      "email": _emailController.text.trim(),
+      "apellido2": apellido2.isEmpty ? null : apellido2,
       "nombre_usuario": _usernameController.text.trim(),
     });
 
+    if (!mounted) return;
+
     if (exito) {
       setState(() => _editandoPerfil = false);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Perfil actualizado correctamente.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Perfil actualizado correctamente.'),
+          backgroundColor: Colors.green,
+        ),
+      );
     } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Error. Usuario/Email en uso.'),
-            backgroundColor: Colors.red.shade800,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Error. Usuario en uso.'),
+          backgroundColor: Colors.red.shade800,
+        ),
+      );
     }
   }
 
@@ -757,7 +749,8 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        '${_nombreController.text} ${_apellidosController.text}',
+                        '${_nombreController.text} ${_apellido1Controller.text} ${_apellido2Controller.text}'
+                            .trim(),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 22,
@@ -856,10 +849,10 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       ),
                       const SizedBox(height: 14),
                       TextField(
-                        controller: _apellidosController,
+                        controller: _apellido1Controller,
                         enabled: _editandoPerfil,
                         decoration: InputDecoration(
-                          labelText: 'Apellidos',
+                          labelText: 'Primer apellido',
                           prefixIcon: Icon(
                             Icons.badge_outlined,
                             color: Colors.red.shade800,
@@ -874,12 +867,12 @@ class _AjustesScreenState extends State<AjustesScreen> {
                       ),
                       const SizedBox(height: 14),
                       TextField(
-                        controller: _emailController,
+                        controller: _apellido2Controller,
                         enabled: _editandoPerfil,
                         decoration: InputDecoration(
-                          labelText: 'Correo electrónico',
+                          labelText: 'Segundo apellido',
                           prefixIcon: Icon(
-                            Icons.email_outlined,
+                            Icons.badge_outlined,
                             color: Colors.red.shade800,
                           ),
                           filled: true,

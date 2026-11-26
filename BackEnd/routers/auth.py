@@ -230,13 +230,6 @@ def editar_perfil(datos: UsuarioUpdate, usuario: Usuario = Depends(get_usuario_a
     db = SessionLocal()
     yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
 
-    if datos.email is not None and datos.email != yo.email:
-        email_ocupado = db.query(Usuario).filter(Usuario.email == datos.email).first()
-        if email_ocupado:
-            db.close()
-            raise HTTPException(status_code=400, detail="Email ya registrado")
-        yo.email = datos.email
-
     if datos.nombre_usuario is not None and datos.nombre_usuario != yo.nombre_usuario:
         nombre_ocupado = db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first()
         if nombre_ocupado:
