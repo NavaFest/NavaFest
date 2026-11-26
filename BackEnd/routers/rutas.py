@@ -1,4 +1,3 @@
-import os
 import time
 from typing import List, Dict, Tuple
 from fastapi import APIRouter, HTTPException
@@ -7,8 +6,8 @@ import requests
 
 router = APIRouter(prefix="/rutas", tags=["Rutas"])
 
-ORS_API_KEY = os.getenv("ORS_API_KEY")
-ORS_MATRIX_URL = "https://api.openrouteservice.org/v2/matrix/driving-car"
+OSRM_TABLE_URL = "https://router.project-osrm.org/table/v1/driving"
+
 
 # Caché en memoria: {(lat_redondeada, lon_redondeada, id_municipio): (timestamp, km, minutos)}
 _cache_rutas: Dict[Tuple[float, float, int], Tuple[float, float, int]] = {}
@@ -29,10 +28,6 @@ class SolicitudDistancias(BaseModel):
 
 @router.post("/distancias")
 async def calcular_distancias_carretera(datos: SolicitudDistancias):
-    if not ORS_API_KEY:
-        raise HTTPException(
-            status_code=500, detail="Falta configurar ORS_API_KEY en el servidor"
-        )
 
     if not datos.destinos:
         return {"resultados": {}}
@@ -59,46 +54,48 @@ async def calcular_distancias_carretera(datos: SolicitudDistancias):
     if not pendientes:
         return {"resultados": resultados}
 
-    # 3. Preparar petición Matrix a ORS (formato [longitud, latitud])
-    locations = [[datos.origen_lon, datos.origen_lat]]
+    # 3. Preparar petición Table a OSRM (formato lon,lat separado por ;)
+    coords = [f"{datos.origen_lon},{datos.origen_lat}"]
     for dest in pendientes:
-        locations.append([dest.longitud, dest.latitud])
+        coords.append(f"{dest.longitud},{dest.latitud}")
 
-    payload = {
-        "locations": locations,
-        "sources": [0],
-        "destinations": list(range(1, len(locations))),
-        "metrics": ["distance", "duration"],
-        "units": "km",
-    }
-
-    headers = {
-        "Authorization": ORS_API_KEY,
-        "Content-Type": "application/json",
-    }
+    indices_destinos = ";".join(str(i) for i in range(1, len(coords)))
+    url = (
+        f"{OSRM_TABLE_URL}/{';'.join(coords)}"
+        f"?sources=0&destinations={indices_destinos}&annotations=distance,duration"
+    )
 
     try:
-        resp = requests.post(ORS_MATRIX_URL, json=payload, headers=headers, timeout=10)
+        resp = requests.get(
+            url,
+            headers={"User-Agent": "NavaFestApp/1.0"},
+            timeout=10,
+        )
     except requests.RequestException as e:
-        raise HTTPException(status_code=502, detail=f"Error conectando con ORS: {str(e)}")
+        raise HTTPException(status_code=502, detail=f"Error conectando con servicio de rutas: {str(e)}")
 
     if resp.status_code != 200:
         raise HTTPException(
             status_code=502,
-            detail=f"Error en OpenRouteService: {resp.status_code} - {resp.text}",
+            detail=f"Error en servicio de rutas: {resp.status_code} - {resp.text}",
         )
 
     data = resp.json()
-    distancias = data["distances"][0]
-    duraciones = data["durations"][0]
+    if data.get("code") != "Ok":
+        raise HTTPException(
+            status_code=502,
+            detail=f"Respuesta inválida del servicio de rutas: {data}",
+        )
+    distancias_metros = data["distances"][0]
+    duraciones_segundos = data["durations"][0]
 
     # 4. Guardar en caché y construir respuesta
     for i, dest in enumerate(pendientes):
-        dist_km = distancias[i]
-        dur_seg = duraciones[i]
+        dist_m = distancias_metros[i]
+        dur_seg = duraciones_segundos[i]
 
-        if dist_km is not None and dur_seg is not None:
-            km_redondeado = round(dist_km, 1)
+        if dist_m is not None and dur_seg is not None:
+            km_redondeado = round(dist_m / 1000.0, 1)
             minutos = round(dur_seg / 60)
 
             clave = (lat_aprox, lon_aprox, dest.id_municipio)
