@@ -8,7 +8,7 @@ from sqlalchemy import or_
 from jose import jwt
 from database import SessionLocal
 from models import Usuario
-from schemas import UsuarioCreate, UsuarioOut, LoginRequest, TokenOut, UsuarioUpdate, CambioContrasena
+from schemas import UsuarioOut, LoginRequest, TokenOut, UsuarioUpdate, CambioContrasena
 from models import ahora  
 from seguridad import get_usuario_actual  
 from database import supabase  
@@ -160,38 +160,6 @@ def verificar_y_registrar(datos: RegistroConCodigoRequest):
     db.refresh(nuevo_usuario)
     db.close()
 
-    return nuevo_usuario
-
-
-@router.post("/registro", response_model=UsuarioOut)  
-def registrar_usuario(datos: UsuarioCreate):
-    db = SessionLocal()
-    ya_existe = db.query(Usuario).filter(Usuario.email == datos.email).first()
-    if ya_existe:
-        db.close()
-        raise HTTPException(status_code=400, detail="Email ya registrado")
-
-    nombre_ocupado = db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first()
-    if nombre_ocupado:
-        db.close()
-        raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
-
-    hash_bytes = bcrypt.hashpw(datos.contrasena.encode("utf-8"), bcrypt.gensalt())
-
-    nuevo_usuario = Usuario(
-        nombre_usuario=datos.nombre_usuario,
-        email=datos.email,
-        contrasena_hash=hash_bytes.decode("utf-8"),
-        nombre=datos.nombre,
-        apellido1=datos.apellido1,
-        apellido2=datos.apellido2,
-        sexo=datos.sexo,
-        fecha_nacimiento=datos.fecha_nacimiento,
-    )
-    db.add(nuevo_usuario)
-    db.commit()
-    db.refresh(nuevo_usuario)
-    db.close()
     return nuevo_usuario
 
 
