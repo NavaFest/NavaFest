@@ -13,6 +13,7 @@ from models import ahora
 from seguridad import get_usuario_actual  
 from database import supabase  
 from supabase import create_client
+from models import Usuario, Asistencia, ahora
 import requests
 
 # Asegúrate de importar tu cliente de supabase configurado en el backend (ej. desde database o un archivo config)
@@ -334,3 +335,20 @@ async def actualizar_avatar(
     except Exception as e:
         print(f"ERROR CRÍTICO AL SUBIR AVATAR: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+
+@router.delete("/me")
+def eliminar_mi_cuenta(usuario: Usuario = Depends(get_usuario_actual)):
+    db = SessionLocal()
+    try:
+        yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
+        if yo is None:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+
+        db.query(Asistencia).filter(Asistencia.id_usuario == yo.id_usuario).delete()
+        db.delete(yo)
+        db.commit()
+        return {"eliminado": True, "mensaje": "Cuenta eliminada permanentemente"}
+    finally:
+        db.close()

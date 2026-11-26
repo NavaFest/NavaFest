@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:latlong2/latlong.dart';
+
 import '../login_screen.dart';
 
 import '../main.dart';
@@ -551,5 +552,22 @@ class ApiService {
   static Future<bool> eliminarAvatar() async {
     return await editarPerfil({'avatar_url': null});
   }
+
+  static Future<bool> eliminarCuenta() async {
+    try {
+      final url = Uri.parse('$baseUrl/auth/me');
+      final r = await http.delete(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${Sesion.token}',
+        },
+      );
+      return r.statusCode == 200;
+    } catch (e) {
+      print('Error al eliminar cuenta: $e');
+      return false;
+    }
+  }
+  //
 }
-//
