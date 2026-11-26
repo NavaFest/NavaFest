@@ -1,5 +1,6 @@
 import os
 import time
+import math
 import uuid
 from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File
 import bcrypt
@@ -163,30 +164,74 @@ def verificar_y_registrar(datos: RegistroConCodigoRequest):
     return nuevo_usuario
 
 
-@router.post("/login", response_model=TokenOut)  
+MAX_INTENTOS_LOGIN = 5          # 5 intentos antes de bloquear
+TIEMPO_BLOQUEO_SEGUNDOS = 600   # 10 minutos (600 segundos)
+_intentos_fallidos: dict[str, dict] = {}
+
+
+@router.post("/login", response_model=TokenOut)
 def login(datos: LoginRequest):
+    clave = datos.identificador.strip().lower()
+    ahora_ts = time.time()
+    registro = _intentos_fallidos.get(clave)
+
+    # 1. Comprobar si el usuario está temporalmente bloqueado
+    if registro and registro.get("bloqueado_hasta", 0) > ahora_ts:
+        segundos_restantes = registro["bloqueado_hasta"] - ahora_ts
+        minutos_restantes = math.ceil(segundos_restantes / 60)
+        raise HTTPException(
+            status_code=429,
+            detail=f"Demasiados intentos fallidos. Inténtalo de nuevo en {minutos_restantes} min."
+        )
+
     db = SessionLocal()
     usuario = db.query(Usuario).filter(
         or_(Usuario.email == datos.identificador, Usuario.nombre_usuario == datos.identificador)
     ).first()
     db.close()
 
-    if usuario is None:
-        raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
+    contrasena_valida = False
+    if usuario is not None:
+        contrasena_valida = bcrypt.checkpw(
+            datos.contrasena.encode("utf-8"),
+            usuario.contrasena_hash.encode("utf-8"),
+        )
 
-    contrasena_correcta = bcrypt.checkpw(
-        datos.contrasena.encode("utf-8"),
-        usuario.contrasena_hash.encode("utf-8"),
-    )
-    if not contrasena_correcta:
-        raise HTTPException(status_code=401, detail="Usuario o contraseña incorrectos")
+    # 2. Si falla usuario o contraseña, sumamos intento fallido
+    if not contrasena_valida:
+        if registro and registro.get("bloqueado_hasta", 0) > 0 and registro["bloqueado_hasta"] <= ahora_ts:
+            registro = {"intentos": 0, "bloqueado_hasta": 0}
+
+        intentos_actuales = (registro["intentos"] if registro else 0) + 1
+
+        if intentos_actuales >= MAX_INTENTOS_LOGIN:
+            _intentos_fallidos[clave] = {
+                "intentos": intentos_actuales,
+                "bloqueado_hasta": ahora_ts + TIEMPO_BLOQUEO_SEGUNDOS,
+            }
+            raise HTTPException(
+                status_code=429,
+                detail="Has superado el límite de intentos. Bloqueado durante 10 minutos."
+            )
+
+        _intentos_fallidos[clave] = {
+            "intentos": intentos_actuales,
+            "bloqueado_hasta": 0,
+        }
+        restantes = MAX_INTENTOS_LOGIN - intentos_actuales
+        raise HTTPException(
+            status_code=401,
+            detail=f"Usuario o contraseña incorrectos. Te quedan {restantes} intentos."
+        )
+
+    # 3. Si acierta, limpiamos el contador de fallos
+    _intentos_fallidos.pop(clave, None)
 
     # 10 días de duración (60s * 60m * 24h * 10d = 864.000 segundos)
     contenido_token = {"sub": str(usuario.id_usuario), "exp": time.time() + (60 * 60 * 24 * 10)}
     token = jwt.encode(contenido_token, SECRET_KEY, algorithm="HS256")
 
     return {"access_token": token, "token_type": "bearer"}
-
 
 @router.get("/me", response_model=UsuarioOut)  
 def mi_perfil(usuario: Usuario = Depends(get_usuario_actual)):

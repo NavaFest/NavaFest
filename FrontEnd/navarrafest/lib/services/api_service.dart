@@ -38,7 +38,7 @@ class ApiService {
   static const String baseUrl = 'https://navafest.onrender.com';
   static final supabase = Supabase.instance.client;
   // INICIAR SESIÓN (POST)
-  static Future<bool> login(String usuario, String contrasena) async {
+  static Future<String?> login(String usuario, String contrasena) async {
     try {
       final url = Uri.parse('$baseUrl/auth/login');
       final response = await http.post(
@@ -61,13 +61,19 @@ class ApiService {
         if (Sesion.rol != null) await prefs.setString('rol', Sesion.rol!);
 
         print('✅ Login exitoso');
-        return true;
+        return null;
       } else {
         print('❌ Error de login: ${response.statusCode}');
-        return false;
+        try {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
+          return data['detail']?.toString() ??
+              'Usuario o contraseña incorrectos';
+        } catch (_) {
+          return 'Usuario o contraseña incorrectos';
+        }
       }
     } catch (e) {
-      return false;
+      return 'Error de conexión con el servidor';
     }
   }
 
