@@ -39,6 +39,22 @@ class ApiService {
   static final supabase = Supabase.instance.client;
   // INICIAR SESIÓN (POST)
   static Future<String?> login(String usuario, String contrasena) async {
+    final prefs = await SharedPreferences.getInstance();
+    final int ahoraMs = DateTime.now().millisecondsSinceEpoch;
+    final int bloqueadoHastaMs = prefs.getInt('login_bloqueado_hasta') ?? 0;
+
+    // 1. Comprobar bloqueo local antes siquiera de llamar al servidor
+    if (bloqueadoHastaMs > ahoraMs) {
+      final int mins = ((bloqueadoHastaMs - ahoraMs) / 60000).ceil();
+      return 'Demasiados intentos fallidos. Inténtalo de nuevo en $mins min.';
+    }
+
+    // Si el bloqueo anterior ya expiró, reiniciamos el contador local
+    if (bloqueadoHastaMs > 0 && bloqueadoHastaMs <= ahoraMs) {
+      await prefs.remove('login_bloqueado_hasta');
+      await prefs.setInt('login_intentos_fallidos', 0);
+    }
+
     try {
       final url = Uri.parse('$baseUrl/auth/login');
       final response = await http.post(
@@ -48,11 +64,12 @@ class ApiService {
       );
 
       if (response.statusCode == 200) {
-        final token = jsonDecode(response.body)['access_token'];
-        Sesion.token = token; // Guardamos en la variable rápida
+        // Login correcto: limpiamos cualquier intento fallido previo
+        await prefs.remove('login_bloqueado_hasta');
+        await prefs.setInt('login_intentos_fallidos', 0);
 
-        // Guardamos en la memoria permanente
-        final prefs = await SharedPreferences.getInstance();
+        final token = jsonDecode(response.body)['access_token'];
+        Sesion.token = token;
         await prefs.setString('token', token);
 
         final perfil = await obtenerMiPerfil();
@@ -60,17 +77,23 @@ class ApiService {
         Sesion.avatarNotifier.value = perfil?['avatar_url'];
         if (Sesion.rol != null) await prefs.setString('rol', Sesion.rol!);
 
-        print('✅ Login exitoso');
         return null;
-      } else {
-        print('❌ Error de login: ${response.statusCode}');
-        try {
-          final data = jsonDecode(utf8.decode(response.bodyBytes));
-          return data['detail']?.toString() ??
-              'Usuario o contraseña incorrectos';
-        } catch (_) {
-          return 'Usuario o contraseña incorrectos';
+      } else if (response.statusCode == 401 || response.statusCode == 429) {
+        final int intentos = (prefs.getInt('login_intentos_fallidos') ?? 0) + 1;
+
+        if (response.statusCode == 429 || intentos >= 5) {
+          final int finBloqueo =
+              DateTime.now().millisecondsSinceEpoch + (10 * 60 * 1000);
+          await prefs.setInt('login_bloqueado_hasta', finBloqueo);
+          await prefs.setInt('login_intentos_fallidos', 5);
+          return 'Has superado el límite de 5 intentos. Bloqueado durante 10 minutos.';
         }
+
+        await prefs.setInt('login_intentos_fallidos', intentos);
+        final int restantes = 5 - intentos;
+        return 'Usuario o contraseña incorrectos. Te quedan $restantes intentos.';
+      } else {
+        return 'Error del servidor (${response.statusCode})';
       }
     } catch (e) {
       return 'Error de conexión con el servidor';

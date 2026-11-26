@@ -2,7 +2,7 @@ import os
 import time
 import math
 import uuid
-from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File
+from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File, Request
 import bcrypt
 import requests
 from sqlalchemy import or_
@@ -168,14 +168,19 @@ MAX_INTENTOS_LOGIN = 5          # 5 intentos antes de bloquear
 TIEMPO_BLOQUEO_SEGUNDOS = 600   # 10 minutos (600 segundos)
 _intentos_fallidos: dict[str, dict] = {}
 
+def _obtener_ip_cliente(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "desconocida"
 
 @router.post("/login", response_model=TokenOut)
-def login(datos: LoginRequest):
-    clave = datos.identificador.strip().lower()
+def login(datos: LoginRequest, request: Request):
+    clave = _obtener_ip_cliente(request)
     ahora_ts = time.time()
     registro = _intentos_fallidos.get(clave)
 
-    # 1. Comprobar si el usuario está temporalmente bloqueado
+    # 1. Si está bloqueado, rechazar SIEMPRE (aunque ponga bien las credenciales)
     if registro and registro.get("bloqueado_hasta", 0) > ahora_ts:
         segundos_restantes = registro["bloqueado_hasta"] - ahora_ts
         minutos_restantes = math.ceil(segundos_restantes / 60)
@@ -197,7 +202,7 @@ def login(datos: LoginRequest):
             usuario.contrasena_hash.encode("utf-8"),
         )
 
-    # 2. Si falla usuario o contraseña, sumamos intento fallido
+    # 2. Si falla usuario O contraseña, sumamos al mismo contador
     if not contrasena_valida:
         if registro and registro.get("bloqueado_hasta", 0) > 0 and registro["bloqueado_hasta"] <= ahora_ts:
             registro = {"intentos": 0, "bloqueado_hasta": 0}
@@ -211,7 +216,7 @@ def login(datos: LoginRequest):
             }
             raise HTTPException(
                 status_code=429,
-                detail="Has superado el límite de intentos. Bloqueado durante 10 minutos."
+                detail="Has superado el límite de 5 intentos. Bloqueado durante 10 minutos."
             )
 
         _intentos_fallidos[clave] = {
@@ -224,10 +229,9 @@ def login(datos: LoginRequest):
             detail=f"Usuario o contraseña incorrectos. Te quedan {restantes} intentos."
         )
 
-    # 3. Si acierta, limpiamos el contador de fallos
+    # 3. Solo si acierta antes de bloquearse, limpiamos los fallos
     _intentos_fallidos.pop(clave, None)
 
-    # 10 días de duración (60s * 60m * 24h * 10d = 864.000 segundos)
     contenido_token = {"sub": str(usuario.id_usuario), "exp": time.time() + (60 * 60 * 24 * 10)}
     token = jwt.encode(contenido_token, SECRET_KEY, algorithm="HS256")
 
