@@ -27,10 +27,11 @@ class _AdminMunicipiosScreenState extends State<AdminMunicipiosScreen> {
       _cargando = true;
       _error = null;
     });
-    final lista = await ApiService.obtenerMunicipios();
+    final r = await AdminService.listarMunicipios();
     if (!mounted) return;
 
-    if (lista != null) {
+    if (r.ok && r.datos is List) {
+      final lista = List<dynamic>.from(r.datos);
       lista.sort(
         (a, b) => a['nombre_municipio'].toString().compareTo(
           b['nombre_municipio'].toString(),
@@ -42,7 +43,7 @@ class _AdminMunicipiosScreenState extends State<AdminMunicipiosScreen> {
       });
     } else {
       setState(() {
-        _error = 'No se pudieron cargar los municipios';
+        _error = r.error ?? 'No se pudieron cargar los municipios';
         _cargando = false;
       });
     }

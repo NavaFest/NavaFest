@@ -111,7 +111,7 @@ class AdminService {
 
   // municipios (/admin/municipios)
   static Future<RespuestaAdmin> listarMunicipios() =>
-      _peticion('GET', '/municipios/');
+      _peticion('GET', '/admin/municipios/');
 
   static Future<RespuestaAdmin> crearMunicipio(Map<String, dynamic> datos) =>
       _peticion('POST', '/admin/municipios/', datos);

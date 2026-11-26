@@ -360,3 +360,12 @@ def borrar_municipio(id_municipio: int, admin: Usuario = Depends(get_admin_actua
         }
     finally:
         db.close()
+
+
+@router.get("/municipios/")  # GET /admin/municipios/  ver todos los municipios
+def listar_municipios_admin(admin: Usuario = Depends(get_admin_actual)):
+    db = SessionLocal()
+    try:
+        return db.query(Municipio).order_by(Municipio.nombre_municipio).all()
+    finally:
+        db.close()
