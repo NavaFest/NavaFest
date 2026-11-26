@@ -140,48 +140,6 @@ class ApiService {
     }
   }
 
-  // CREAR CUENTA (POST)
-  static Future<bool> registrarUsuario(
-    String usuario,
-    String email,
-    String contrasena,
-    String nombre,
-    String apellido1,
-    String apellido2,
-    String sexo,
-    String fechaNacimiento,
-  ) async {
-    try {
-      final url = Uri.parse('$baseUrl/auth/registro');
-
-      final response = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'nombre_usuario': usuario,
-          'email': email,
-          'contrasena': contrasena,
-          'nombre': nombre,
-          'apellido1': apellido1,
-          'apellido2': apellido2,
-          'sexo': sexo,
-          'fecha_nacimiento': fechaNacimiento,
-        }),
-      );
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        print('✅ Usuario creado con éxito');
-        return true;
-      } else {
-        print('❌ Error de registro: ${response.statusCode} - ${response.body}');
-        return false;
-      }
-    } catch (e) {
-      print('❌ Error de conexión: $e');
-      return false;
-    }
-  }
-
   // OBTENER MIS ASISTENCIAS (GET /fiestas/mis-asistencias)
   static Future<List<Map<String, String>>> obtenerMisAsistencias() async {
     try {
