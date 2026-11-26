@@ -176,7 +176,15 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
         fiestaPorMunicipio[m.idMunicipio]?.numAsistentes ?? -1;
 
     final ordenados = [...conCoordenadas]
-      ..sort((a, b) => personas(a).compareTo(personas(b)));
+      ..sort((a, b) {
+        final pa = a.idMunicipio == _seleccionadoId
+            ? 2
+            : (tieneFiesta(a) ? 1 : 0);
+        final pb = b.idMunicipio == _seleccionadoId
+            ? 2
+            : (tieneFiesta(b) ? 1 : 0); 
+        return pa.compareTo(pb);
+      });
 
     MunicipioItem? seleccionado;
     for (final m in conCoordenadas) {
@@ -278,9 +286,6 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                   bool destacarFuerte = false;
 
                   if (!activo) {
-                    color = elegido
-                        ? Colors.grey.shade800
-                        : Colors.grey.shade500;
                     tamano = tamanoSinFiesta;
                   } else {
                     final asistentesEfectivos = gente > 0 ? gente : 0;
@@ -295,21 +300,17 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
                         tamanoMinFiesta +
                         ratio * (tamanoMaxFiesta - tamanoMinFiesta);
 
-                    color =
-                        Color.lerp(
-                          const Color(
-                            0xFFE53935,
-                          ), // Rojo vivo suave (evita el rosa claro)
-                          const Color(
-                            0xFF7F0000,
-                          ), // Rojo intenso profundo (evita el casi negro)
-                          ratio,
-                        ) ??
-                        _rojo;
-
                     if (maxAsistentesDia > 0 && ratio >= 0.65) {
                       destacarFuerte = true;
                     }
+                  }
+
+                  if (elegido) {
+                    color = const Color(0xFF2E7D32);
+                  } else if (activo) {
+                    color = _rojo;
+                  } else {
+                    color = Colors.grey.shade500;
                   }
 
                   if (elegido) tamano += 6.0;

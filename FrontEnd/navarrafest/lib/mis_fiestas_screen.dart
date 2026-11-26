@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
+import 'package:latlong2/latlong.dart';
 
 class MisFiestasScreen extends StatefulWidget {
   const MisFiestasScreen({super.key});
@@ -18,33 +19,91 @@ class _MisFiestasScreenState extends State<MisFiestasScreen> {
     _cargarMisAsistencias();
   }
 
-  Future<void> _cargarMisAsistencias() async {
-    final asistencias = await ApiService.obtenerMisAsistencias();
+  static String _normalizar(String texto) {
+    const origen = 'áàäâéèëêíìïîóòöôúùüûñ';
+    const destino = 'aaaaeeeeiiiioooouuuun';
+    var resultado = texto.toLowerCase().trim();
+    for (var i = 0; i < origen.length; i++) {
+      resultado = resultado.replaceAll(origen[i], destino[i]);
+    }
+    return resultado;
+  }
 
-    // Agrupamos por el nombre de la fiesta (ej. "Fiestas de Ustés (Ustés/Ustaize)")
-    final Map<String, List<String>> agrupadas = {};
+  /// Extrae el nombre del municipio desde "Fiestas de Oronz (Oronz/Orontze)"
+  static String _extraerNombreMunicipio(String nombreFiesta) {
+    final inicio = nombreFiesta.lastIndexOf('(');
+    final fin = nombreFiesta.lastIndexOf(')');
+    if (inicio != -1 && fin > inicio) {
+      return nombreFiesta.substring(inicio + 1, fin).trim();
+    }
+    return nombreFiesta.replaceFirst(RegExp(r'^Fiestas de\s+', caseSensitive: false), '').trim();
+  }
+
+  DateTime? _parseFecha(String f) {
+    final p = f.split('/');
+    if (p.length != 3) return null;
+    final dia = int.tryParse(p[0]);
+    final mes = int.tryParse(p[1]);
+    final anio = int.tryParse(p[2]);
+    if (dia == null || mes == null || anio == null) return null;
+    return DateTime(anio, mes, dia);
+  }
+
+  Future<void> _cargarMisAsistencias() async {
+    final resultados = await Future.wait([
+      ApiService.obtenerMisAsistencias(),
+      ApiService.obtenerMunicipios(),
+    ]);
+
+    final asistencias = resultados[0] as List<dynamic>;
+    final municipios = (resultados[1] as List<dynamic>?) ?? [];
+
+    // Indexamos municipios por nombre normalizado para localizar su ID y coordenadas
+    final Map<String, Map<String, dynamic>> municipiosPorNombre = {};
+    for (final m in municipios) {
+      final nombreMuni = m['nombre_municipio']?.toString() ?? '';
+      if (nombreMuni.isNotEmpty) {
+        municipiosPorNombre[_normalizar(nombreMuni)] = Map<String, dynamic>.from(m);
+      }
+    }
+
+    // Agrupamos por el nombre de la fiesta
+    final Map<String, Map<String, dynamic>> agrupadas = {};
     for (final item in asistencias) {
       final String nombre = item['nombre'] ?? '';
       final String fecha = item['fecha'] ?? '';
       if (nombre.isEmpty) continue;
 
-      agrupadas.putIfAbsent(nombre, () => []);
-      if (fecha.isNotEmpty && !agrupadas[nombre]!.contains(fecha)) {
-        agrupadas[nombre]!.add(fecha);
+      if (!agrupadas.containsKey(nombre)) {
+        final nombreMuniExtraido = _extraerNombreMunicipio(nombre);
+        final infoMuni = municipiosPorNombre[_normalizar(nombreMuniExtraido)];
+
+        agrupadas[nombre] = {
+          'nombre': nombre,
+          'fechas': <String>[],
+          'id_municipio': item['id_municipio'] ?? infoMuni?['id_municipio'],
+          'latitud': infoMuni?['latitud'],
+          'longitud': infoMuni?['longitud'],
+        };
+      }
+
+      final List<String> listaFechas = agrupadas[nombre]!['fechas'];
+      if (fecha.isNotEmpty && !listaFechas.contains(fecha)) {
+        listaFechas.add(fecha);
       }
     }
 
-    // Ordenamos las fechas dentro de cada fiesta (dd/MM/yyyy -> DateTime para comparar)
-    DateTime parseFecha(String f) {
-      final p = f.split('/');
-      if (p.length != 3) return DateTime(2100);
-      return DateTime(int.parse(p[2]), int.parse(p[1]), int.parse(p[0]));
-    }
-
-    final List<Map<String, dynamic>> resultado = agrupadas.entries.map((entry) {
-      final fechasOrdenadas = [...entry.value]
-        ..sort((a, b) => parseFecha(a).compareTo(parseFecha(b)));
-      return {'nombre': entry.key, 'fechas': fechasOrdenadas};
+    final List<Map<String, dynamic>> resultado = agrupadas.values.map((entry) {
+      final fechasOrdenadas = List<String>.from(entry['fechas'])
+        ..sort((a, b) {
+          final fa = _parseFecha(a) ?? DateTime(2100);
+          final fb = _parseFecha(b) ?? DateTime(2100);
+          return fa.compareTo(fb);
+        });
+      return {
+        ...entry,
+        'fechas': fechasOrdenadas,
+      };
     }).toList();
 
     if (mounted) {
@@ -53,6 +112,38 @@ class _MisFiestasScreenState extends State<MisFiestasScreen> {
         _cargando = false;
       });
     }
+  }
+
+  void _abrirEnMapa(Map<String, dynamic> fiesta) {
+    final List<String> fechas = List<String>.from(fiesta['fechas'] ?? []);
+    if (fechas.isEmpty) return;
+
+    // Primer día apuntado (o único día si solo está apuntado a 1)
+    final DateTime? fechaInicial = _parseFecha(fechas.first);
+    if (fechaInicial == null) return;
+
+    final int? idMunicipio = fiesta['id_municipio'] is int
+        ? fiesta['id_municipio']
+        : int.tryParse(fiesta['id_municipio']?.toString() ?? '');
+
+    final double? lat = double.tryParse(fiesta['latitud']?.toString() ?? '');
+    final double? lon = double.tryParse(fiesta['longitud']?.toString() ?? '');
+
+    // Guardamos en Sesion el estado exacto con el que queremos abrir el mapa
+    Sesion.fechaSeleccionada = fechaInicial;
+    Sesion.vistaMapa = true;
+    Sesion.municipioSeleccionadoId = idMunicipio;
+    if (lat != null && lon != null && (lat != 0.0 || lon != 0.0)) {
+      Sesion.centroMapa = LatLng(lat, lon);
+      Sesion.zoomMapa = 12.0;
+    }
+
+    // Navegamos a la pantalla principal (tab Inicio en modo Mapa)
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      '/festividades',
+      (route) => false,
+    );
   }
 
   @override
@@ -253,17 +344,65 @@ class _MisFiestasScreenState extends State<MisFiestasScreen> {
                                         ],
                                       ),
                                       if (fechas.isNotEmpty) ...[
-                                        const SizedBox(height: 6),
+                                        const SizedBox(height: 8),
                                         Padding(
                                           padding: const EdgeInsets.only(
                                             left: 30.0,
                                           ),
-                                          child: Text(
-                                            fechas.join('  ·  '),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: Colors.grey[600],
-                                            ),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  fechas.join('  ·  '),
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    color: Colors.grey[600],
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                onTap: () =>
+                                                    _abrirEnMapa(fiesta),
+                                                child: Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 10,
+                                                        vertical: 5,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.red.shade800,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          8,
+                                                        ),
+                                                  ),
+                                                  child: const Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.map_rounded,
+                                                        size: 13,
+                                                        color: Colors.white,
+                                                      ),
+                                                      SizedBox(width: 4),
+                                                      Text(
+                                                        'Ver en mapa',
+                                                        style: TextStyle(
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          color: Colors.white,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],
