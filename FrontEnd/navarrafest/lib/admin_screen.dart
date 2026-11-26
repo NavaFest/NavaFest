@@ -286,6 +286,7 @@ class _AdminScreenState extends State<AdminScreen> {
   }
 
   // Widget principal para las opciones de gestión
+  // Widget principal para las opciones de gestión
   Widget _opcion(
     BuildContext context,
     IconData icono,
@@ -310,10 +311,15 @@ class _AdminScreenState extends State<AdminScreen> {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => pantalla),
-          ),
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => pantalla),
+            );
+            if (mounted) {
+              _cargarDatos();
+            }
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
             child: Row(
