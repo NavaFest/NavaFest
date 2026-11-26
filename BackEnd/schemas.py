@@ -2,6 +2,7 @@ from datetime import date
 from typing import Optional
 from pydantic import BaseModel
 
+
 class UsuarioCreate(BaseModel):  # lo que el cliente manda para el registro
     nombre_usuario: str
     email: str
@@ -122,6 +123,28 @@ class AdminUsuarioOut(BaseModel):  # lo que ve el admin de cada usuario
     fecha_nacimiento: Optional[date] = None
     rol: str
     avatar_url: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+class MunicipioCreate(BaseModel):
+    nombre_municipio: str
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
+
+
+class MunicipioUpdate(BaseModel):
+    nombre_municipio: Optional[str] = None
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
+
+
+class MunicipioOut(BaseModel):
+    id_municipio: int
+    nombre_municipio: str
+    latitud: Optional[float] = None
+    longitud: Optional[float] = None
 
     class Config:
         from_attributes = True

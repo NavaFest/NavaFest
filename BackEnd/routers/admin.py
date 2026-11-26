@@ -273,3 +273,90 @@ def obtener_estadisticas_admin(admin: Usuario = Depends(get_admin_actual)):
         }
     finally:
         db.close()
+
+#admin -> municipios
+
+@router.post("/municipios/")  # POST /admin/municipios/  crear un municipio
+def crear_municipio(datos: dict, admin: Usuario = Depends(get_admin_actual)):
+    db = SessionLocal()
+    try:
+        nombre = str(datos.get("nombre_municipio", "")).strip()
+        if not nombre:
+            raise HTTPException(status_code=400, detail="El nombre del municipio no puede estar vacio")
+
+        existente = db.query(Municipio).filter(Municipio.nombre_municipio.ilike(nombre)).first()
+        if existente:
+            raise HTTPException(status_code=400, detail="Ese municipio ya existe")
+
+        nuevo = Municipio(
+            nombre_municipio=nombre,
+            latitud=datos.get("latitud"),
+            longitud=datos.get("longitud"),
+        )
+        db.add(nuevo)
+        db.commit()
+        db.refresh(nuevo)
+        return nuevo
+    finally:
+        db.close()
+
+
+@router.put("/municipios/{id_municipio}")  # PUT /admin/municipios/3  editar un municipio
+def editar_municipio(id_municipio: int, datos: dict, admin: Usuario = Depends(get_admin_actual)):
+    db = SessionLocal()
+    try:
+        municipio = db.query(Municipio).filter(Municipio.id_municipio == id_municipio).first()
+        if municipio is None:
+            raise HTTPException(status_code=404, detail="Municipio no encontrado")
+
+        if "nombre_municipio" in datos and datos["nombre_municipio"] is not None:
+            nombre = str(datos["nombre_municipio"]).strip()
+            if not nombre:
+                raise HTTPException(status_code=400, detail="El nombre del municipio no puede estar vacio")
+
+            duplicado = db.query(Municipio).filter(
+                Municipio.nombre_municipio.ilike(nombre),
+                Municipio.id_municipio != id_municipio,
+            ).first()
+            if duplicado:
+                raise HTTPException(status_code=400, detail="Ya existe otro municipio con ese nombre")
+
+            municipio.nombre_municipio = nombre
+
+        if "latitud" in datos:
+            municipio.latitud = datos["latitud"]
+        if "longitud" in datos:
+            municipio.longitud = datos["longitud"]
+
+        db.commit()
+        db.refresh(municipio)
+        return municipio
+    finally:
+        db.close()
+
+
+@router.delete("/municipios/{id_municipio}")  # DELETE /admin/municipios/3  borrar un municipio
+def borrar_municipio(id_municipio: int, admin: Usuario = Depends(get_admin_actual)):
+    db = SessionLocal()
+    try:
+        municipio = db.query(Municipio).filter(Municipio.id_municipio == id_municipio).first()
+        if municipio is None:
+            raise HTTPException(status_code=404, detail="Municipio no encontrado")
+
+        fiestas_ids = [
+            f.id_fiesta
+            for f in db.query(Fiesta).filter(Fiesta.id_municipio == id_municipio).all()
+        ]
+        if fiestas_ids:
+            db.query(Asistencia).filter(Asistencia.id_fiesta.in_(fiestas_ids)).delete(synchronize_session=False)
+            db.query(Fiesta).filter(Fiesta.id_municipio == id_municipio).delete(synchronize_session=False)
+
+        db.delete(municipio)
+        db.commit()
+        return {
+            "id_municipio": id_municipio,
+            "borrado": True,
+            "fiestas_borradas": len(fiestas_ids),
+        }
+    finally:
+        db.close()

@@ -108,4 +108,19 @@ class AdminService {
 
   static Future<RespuestaAdmin> borrarFiesta(int id) =>
       _peticion('DELETE', '/admin/fiestas/$id');
+
+  // municipios (/admin/municipios)
+  static Future<RespuestaAdmin> listarMunicipios() =>
+      _peticion('GET', '/municipios/');
+
+  static Future<RespuestaAdmin> crearMunicipio(Map<String, dynamic> datos) =>
+      _peticion('POST', '/admin/municipios/', datos);
+
+  static Future<RespuestaAdmin> editarMunicipio(
+    int id,
+    Map<String, dynamic> datos,
+  ) => _peticion('PUT', '/admin/municipios/$id', datos);
+
+  static Future<RespuestaAdmin> borrarMunicipio(int id) =>
+      _peticion('DELETE', '/admin/municipios/$id');
 }

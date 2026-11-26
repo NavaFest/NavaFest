@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:navarrafest/admin_municipios_screen.dart';
 
 import 'services/admin_service.dart';
 import 'admin_fiestas_screen.dart';
@@ -211,6 +212,14 @@ class _AdminScreenState extends State<AdminScreen> {
                 'Gestionar fiestas',
                 'Crear, editar, programar y borrar fiestas',
                 const AdminFiestasScreen(),
+              ),
+              const SizedBox(height: 16),
+              _opcion(
+                context,
+                Icons.location_city_rounded,
+                'Gestionar municipios',
+                'Crear, editar y eliminar localidades de Navarra',
+                const AdminMunicipiosScreen(),
               ),
             ],
           ),

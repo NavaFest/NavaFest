@@ -182,7 +182,7 @@ class _FiestasMapaViewState extends State<FiestasMapaView> {
             : (tieneFiesta(a) ? 1 : 0);
         final pb = b.idMunicipio == _seleccionadoId
             ? 2
-            : (tieneFiesta(b) ? 1 : 0); 
+            : (tieneFiesta(b) ? 1 : 0);
         return pa.compareTo(pb);
       });
 
