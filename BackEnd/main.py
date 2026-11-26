@@ -1,3 +1,4 @@
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -8,7 +9,10 @@ from routers import municipios, auth, fiestas, admin, rutas
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI()
+if os.getenv("ENTORNO") == "produccion":
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+else:
+    app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
