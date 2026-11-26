@@ -14,7 +14,9 @@ Future<bool> comprobarYAvisarUbicacion(BuildContext context) async {
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Text('Ubicación desactivada'),
           content: const Text(
             'Activa la ubicación de tu dispositivo para poder calcular la ruta y abrir "Cómo llegar".',
@@ -22,7 +24,10 @@ Future<bool> comprobarYAvisarUbicacion(BuildContext context) async {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(color: Colors.grey),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -53,7 +58,9 @@ Future<bool> comprobarYAvisarUbicacion(BuildContext context) async {
       await showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Text('Permiso de ubicación necesario'),
           content: const Text(
             'Permite el acceso a tu ubicación para calcular el recorrido hasta este municipio.',
@@ -61,7 +68,10 @@ Future<bool> comprobarYAvisarUbicacion(BuildContext context) async {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
+              child: const Text(
+                'Cancelar',
+                style: TextStyle(color: Colors.grey),
+              ),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -84,13 +94,18 @@ Future<bool> comprobarYAvisarUbicacion(BuildContext context) async {
   return true;
 }
 
-Future<void> abrirRuta(BuildContext context, double lat, double lon,{VoidCallback? onUbicacionActiva,}) async {
+Future<void> abrirRuta(
+  BuildContext context,
+  double lat,
+  double lon, {
+  VoidCallback? onUbicacionActiva,
+}) async {
   if (!kIsWeb) {
     final tieneUbicacion = await comprobarYAvisarUbicacion(context);
     if (!tieneUbicacion) return;
     onUbicacionActiva?.call();
   }
-  
+
   final url = Uri.parse(
     'https://www.google.com/maps/dir/?api=1'
     '&destination=$lat,$lon'
@@ -127,7 +142,12 @@ class BotonComoLlegar extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       borderRadius: BorderRadius.circular(8),
-      onTap: () => abrirRuta(context, latitud, longitud, onUbicacionActiva: onUbicacionActiva),
+      onTap: () => abrirRuta(
+        context,
+        latitud,
+        longitud,
+        onUbicacionActiva: onUbicacionActiva,
+      ),
       child: const Padding(
         padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
         child: Column(
@@ -210,7 +230,7 @@ class FiestaCard extends StatelessWidget {
           ? '${mins ~/ 60} h ${mins % 60} min'
           : '$mins min';
       distanciaTexto =
-          '  •  ${rutaCarretera!.km.toStringAsFixed(1)} km ($tiempoFormateado)';
+          '${rutaCarretera!.km.toStringAsFixed(1)} km ($tiempoFormateado)';
     } else if (miUbicacion != null && fiesta.latitud != 0.0) {
       double metros = Geolocator.distanceBetween(
         miUbicacion.latitude,
@@ -220,7 +240,7 @@ class FiestaCard extends StatelessWidget {
       );
       double km = metros / 1000;
       // Formateamos para que muestre solo 1 decimal (ej: "a 15.2 km")
-      distanciaTexto = '  •  a ${km.toStringAsFixed(1)} km';
+      distanciaTexto = 'a ${km.toStringAsFixed(1)} km';
     }
 
     return Card(
@@ -263,7 +283,7 @@ class FiestaCard extends StatelessWidget {
                           // 2. AÑADIMOS EL TEXTO DE LOS KILÓMETROS
                           Expanded(
                             child: Text(
-                              '${fiesta.nombreMunicipio}$distanciaTexto',
+                              fiesta.nombreMunicipio,
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
@@ -273,6 +293,29 @@ class FiestaCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (distanciaTexto.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.directions_car_outlined,
+                              size: 15,
+                              color: Colors.grey.shade600,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                distanciaTexto,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.grey.shade700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
