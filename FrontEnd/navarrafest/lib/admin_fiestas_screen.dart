@@ -6,6 +6,16 @@ import 'admin_screen.dart';
 
 String _formatoFecha(String iso) => fechaVer(DateTime.parse(iso));
 
+String _normalizarTexto(String texto) {
+  const origen = 'áàäâéèëêíìïîóòöôúùüûñ';
+  const destino = 'aaaaeeeeiiiioooouuuun';
+  var resultado = texto.toLowerCase();
+  for (var i = 0; i < origen.length; i++) {
+    resultado = resultado.replaceAll(origen[i], destino[i]);
+  }
+  return resultado;
+}
+
 class AdminFiestasScreen extends StatefulWidget {
   const AdminFiestasScreen({super.key});
 
@@ -17,11 +27,22 @@ class _AdminFiestasScreenState extends State<AdminFiestasScreen> {
   List<dynamic> _fiestas = [];
   bool _cargando = true;
   String? _error;
+  final TextEditingController _busquedaCtrl = TextEditingController();
+  String _filtro = '';
 
   @override
   void initState() {
     super.initState();
+    _busquedaCtrl.addListener(() {
+      setState(() => _filtro = _normalizarTexto(_busquedaCtrl.text.trim()));
+    });
     _cargar();
+  }
+
+  @override
+  void dispose() {
+    _busquedaCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _cargar() async {
@@ -68,6 +89,68 @@ class _AdminFiestasScreenState extends State<AdminFiestasScreen> {
     } else {
       mostrarAviso(context, r.error!, ok: false);
     }
+  }
+
+  List<dynamic> get _fiestasFiltradas {
+    if (_filtro.isEmpty) return _fiestas;
+    return _fiestas.where((f) {
+      final nombreFiesta = _normalizarTexto(
+        (f['nombre_fiesta'] ?? '').toString(),
+      );
+      final nombreMunicipio = _normalizarTexto(
+        (f['municipio']?['nombre_municipio'] ?? '').toString(),
+      );
+      return nombreFiesta.contains(_filtro) ||
+          nombreMunicipio.contains(_filtro);
+    }).toList();
+  }
+
+  Widget _construirBuscador() {
+    final tieneTexto = _busquedaCtrl.text.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: TextField(
+        controller: _busquedaCtrl,
+        decoration: InputDecoration(
+          hintText: 'Buscar fiesta o municipio...',
+          hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: Colors.red.shade800,
+            size: 20,
+          ),
+          suffixIcon: tieneTexto
+              ? IconButton(
+                  icon: const Icon(
+                    Icons.clear_rounded,
+                    size: 20,
+                    color: Colors.grey,
+                  ),
+                  tooltip: 'Limpiar',
+                  onPressed: () => _busquedaCtrl.clear(),
+                )
+              : null,
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 12,
+            horizontal: 16,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.red.shade800, width: 1.5),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -141,152 +224,181 @@ class _AdminFiestasScreenState extends State<AdminFiestasScreen> {
       );
     }
 
-    if (_fiestas.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.celebration_outlined,
-              size: 64,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'No hay fiestas registradas',
-              style: TextStyle(
-                fontSize: 16,
-                color: Colors.grey.shade600,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    final lista = _fiestasFiltradas;
 
-    return ListView.builder(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-      itemCount: _fiestas.length,
-      itemBuilder: (context, i) {
-        final f = _fiestas[i];
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-            border: Border.all(color: Colors.grey.shade200, width: 1),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.celebration_rounded,
-                  color: Colors.red.shade800,
-                  size: 24,
-                ),
-              ),
-              title: Text(
-                f['nombre_fiesta'],
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: Colors.black87,
-                ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      f['municipio']['nombre_municipio'],
-                      style: TextStyle(
-                        color: Colors.grey.shade700,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${_formatoFecha(f['fecha_inicio'])} - ${_formatoFecha(f['fecha_fin'])} · ${f['num_asistentes']} asistencias',
-                      style: TextStyle(
-                        color: Colors.grey.shade500,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              isThreeLine: true,
-              trailing: PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                onSelected: (opcion) {
-                  if (opcion == 'editar') {
-                    _abrirFormulario(f);
-                  } else {
-                    _borrar(f);
-                  }
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'editar',
-                    child: Row(
+    return Column(
+      children: [
+        _construirBuscador(),
+        Expanded(
+          child: lista.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          Icons.edit_rounded,
-                          size: 18,
-                          color: Colors.black54,
+                          _filtro.isNotEmpty
+                              ? Icons.search_off_rounded
+                              : Icons.celebration_outlined,
+                          size: 64,
+                          color: Colors.grey.shade400,
                         ),
-                        SizedBox(width: 10),
-                        Text('Editar'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'borrar',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_rounded, size: 18, color: Colors.red),
-                        SizedBox(width: 10),
-                        Text(
-                          'Borrar',
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
+                        const SizedBox(height: 12),
+                        Flexible(
+                          child: Text(
+                            _filtro.isNotEmpty
+                                ? 'No se encontraron fiestas con "${_busquedaCtrl.text.trim()}"'
+                                : 'No hay fiestas registradas',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: Colors.grey.shade600,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+                )
+              : ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 90),
+                  itemCount: lista.length,
+                  itemBuilder: (context, i) {
+                    final f = lista[i];
+                    return Container(
+                      margin: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                        border: Border.all(
+                          color: Colors.grey.shade200,
+                          width: 1,
+                        ),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          leading: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.celebration_rounded,
+                              color: Colors.red.shade800,
+                              size: 24,
+                            ),
+                          ),
+                          title: Text(
+                            f['nombre_fiesta'],
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  f['municipio']['nombre_municipio'],
+                                  style: TextStyle(
+                                    color: Colors.grey.shade700,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${_formatoFecha(f['fecha_inicio'])} - ${_formatoFecha(f['fecha_fin'])} · ${f['num_asistentes']} asistencias',
+                                  style: TextStyle(
+                                    color: Colors.grey.shade500,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          isThreeLine: true,
+                          trailing: PopupMenuButton<String>(
+                            icon: const Icon(
+                              Icons.more_vert_rounded,
+                              color: Colors.grey,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            onSelected: (opcion) {
+                              if (opcion == 'editar') {
+                                _abrirFormulario(f);
+                              } else {
+                                _borrar(f);
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 'editar',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.edit_rounded,
+                                      size: 18,
+                                      color: Colors.black54,
+                                    ),
+                                    SizedBox(width: 10),
+                                    Flexible(child: Text('Editar')),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'borrar',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.delete_rounded,
+                                      size: 18,
+                                      color: Colors.red,
+                                    ),
+                                    SizedBox(width: 10),
+                                    Flexible(
+                                      child: Text(
+                                        'Borrar',
+                                        style: TextStyle(
+                                          color: Colors.red,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

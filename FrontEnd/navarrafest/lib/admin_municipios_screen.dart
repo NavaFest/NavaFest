@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/admin_service.dart';
-import 'package:navarrafest/services/api_service.dart';
 
 import 'admin_screen.dart';
+
+String _normalizarTexto(String texto) {
+  const origen = 'áàäâéèëêíìïîóòöôúùüûñ';
+  const destino = 'aaaaeeeeiiiioooouuuun';
+  var resultado = texto.toLowerCase();
+  for (var i = 0; i < origen.length; i++) {
+    resultado = resultado.replaceAll(origen[i], destino[i]);
+  }
+  return resultado;
+}
 
 class AdminMunicipiosScreen extends StatefulWidget {
   const AdminMunicipiosScreen({super.key});
@@ -12,14 +21,33 @@ class AdminMunicipiosScreen extends StatefulWidget {
 }
 
 class _AdminMunicipiosScreenState extends State<AdminMunicipiosScreen> {
+  final TextEditingController _busquedaCtrl = TextEditingController();
   List<dynamic> _municipios = [];
+  String _filtro = '';
   bool _cargando = true;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _busquedaCtrl.addListener(() {
+      setState(() => _filtro = _normalizarTexto(_busquedaCtrl.text.trim()));
+    });
     _cargar();
+  }
+
+  @override
+  void dispose() {
+    _busquedaCtrl.dispose();
+    super.dispose();
+  }
+
+  List<dynamic> get _municipiosFiltrados {
+    if (_filtro.isEmpty) return _municipios;
+    return _municipios.where((m) {
+      final nombre = _normalizarTexto((m['nombre_municipio'] ?? '').toString());
+      return nombre.contains(_filtro);
+    }).toList();
   }
 
   Future<void> _cargar() async {
@@ -33,9 +61,9 @@ class _AdminMunicipiosScreenState extends State<AdminMunicipiosScreen> {
     if (r.ok && r.datos is List) {
       final lista = List<dynamic>.from(r.datos);
       lista.sort(
-        (a, b) => a['nombre_municipio'].toString().compareTo(
-          b['nombre_municipio'].toString(),
-        ),
+        (a, b) =>
+            _normalizarTexto(a['nombre_municipio'].toString())
+                .compareTo(_normalizarTexto(b['nombre_municipio'].toString())),
       );
       setState(() {
         _municipios = lista;
@@ -75,6 +103,54 @@ class _AdminMunicipiosScreenState extends State<AdminMunicipiosScreen> {
     } else {
       mostrarAviso(context, r.error ?? 'Error al borrar municipio', ok: false);
     }
+  }
+
+  Widget _construirBuscador() {
+    final tieneTexto = _busquedaCtrl.text.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: TextField(
+        controller: _busquedaCtrl,
+        decoration: InputDecoration(
+          hintText: 'Buscar municipio...',
+          hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: Colors.red.shade800,
+            size: 20,
+          ),
+          suffixIcon: tieneTexto
+              ? IconButton(
+                  icon: const Icon(
+                    Icons.clear_rounded,
+                    size: 20,
+                    color: Colors.grey,
+                  ),
+                  tooltip: 'Limpiar',
+                  onPressed: () => _busquedaCtrl.clear(),
+                )
+              : null,
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 12,
+            horizontal: 16,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.red.shade800, width: 1.5),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -153,169 +229,186 @@ class _AdminMunicipiosScreenState extends State<AdminMunicipiosScreen> {
       );
     }
 
-    if (_municipios.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.location_city_outlined,
-                size: 64,
-                color: Colors.grey.shade400,
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: Text(
-                  'No hay municipios registrados',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey.shade600,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    final lista = _municipiosFiltrados;
 
-    return ListView.builder(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      itemCount: _municipios.length,
-      itemBuilder: (context, i) {
-        final m = _municipios[i];
-        final lat = m['latitud'];
-        final lon = m['longitud'];
-
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-            border: Border.all(color: Colors.grey.shade200, width: 1),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.red.shade50,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.location_city_rounded,
-                      color: Colors.red.shade800,
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
+    return Column(
+      children: [
+        _construirBuscador(),
+        Expanded(
+          child: lista.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          m['nombre_municipio']?.toString() ?? '',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: Colors.black87,
-                          ),
+                        Icon(
+                          _filtro.isNotEmpty
+                              ? Icons.search_off_rounded
+                              : Icons.location_city_outlined,
+                          size: 64,
+                          color: Colors.grey.shade400,
                         ),
-                        if (lat != null && lon != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            'Lat: $lat · Lon: $lon',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        const SizedBox(height: 12),
+                        Flexible(
+                          child: Text(
+                            _filtro.isNotEmpty
+                                ? 'No se encontraron municipios con "${_busquedaCtrl.text.trim()}"'
+                                : 'No hay municipios registrados',
+                            textAlign: TextAlign.center,
                             style: TextStyle(
+                              fontSize: 16,
                               color: Colors.grey.shade600,
-                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
-                  PopupMenuButton<String>(
-                    icon: const Icon(
-                      Icons.more_vert_rounded,
-                      color: Colors.grey,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    onSelected: (opcion) {
-                      if (opcion == 'editar') {
-                        _abrirFormulario(m);
-                      } else {
-                        _borrar(m);
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: 'editar',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.edit_rounded,
-                              size: 18,
-                              color: Colors.black54,
-                            ),
-                            SizedBox(width: 10),
-                            Flexible(child: Text('Editar')),
-                          ],
+                )
+              : ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+                  itemCount: lista.length,
+                  itemBuilder: (context, i) {
+                    final m = lista[i];
+                    final lat = m['latitud'];
+                    final lon = m['longitud'];
+
+                    return Container(
+                      margin: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                        border: Border.all(
+                          color: Colors.grey.shade200,
+                          width: 1,
                         ),
                       ),
-                      const PopupMenuItem(
-                        value: 'borrar',
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.delete_rounded,
-                              size: 18,
-                              color: Colors.red,
-                            ),
-                            SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                'Borrar',
-                                style: TextStyle(
-                                  color: Colors.red,
-                                  fontWeight: FontWeight.bold,
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: Colors.red.shade50,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.location_city_rounded,
+                                  color: Colors.red.shade800,
+                                  size: 24,
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      m['nombre_municipio']?.toString() ?? '',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                        color: Colors.black87,
+                                      ),
+                                    ),
+                                    if (lat != null && lon != null) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Lat: $lat · Lon: $lon',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: Colors.grey.shade600,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              PopupMenuButton<String>(
+                                icon: const Icon(
+                                  Icons.more_vert_rounded,
+                                  color: Colors.grey,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                onSelected: (opcion) {
+                                  if (opcion == 'editar') {
+                                    _abrirFormulario(m);
+                                  } else {
+                                    _borrar(m);
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  const PopupMenuItem(
+                                    value: 'editar',
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.edit_rounded,
+                                          size: 18,
+                                          color: Colors.black54,
+                                        ),
+                                        SizedBox(width: 10),
+                                        Flexible(child: Text('Editar')),
+                                      ],
+                                    ),
+                                  ),
+                                  const PopupMenuItem(
+                                    value: 'borrar',
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.delete_rounded,
+                                          size: 18,
+                                          color: Colors.red,
+                                        ),
+                                        SizedBox(width: 10),
+                                        Flexible(
+                                          child: Text(
+                                            'Borrar',
+                                            style: TextStyle(
+                                              color: Colors.red,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

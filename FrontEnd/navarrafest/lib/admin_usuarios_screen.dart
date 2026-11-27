@@ -6,6 +6,16 @@ import 'package:navarrafest/services/admin_service.dart';
 
 import 'admin_screen.dart';
 
+String _normalizarTexto(String texto) {
+  const origen = 'áàäâéèëêíìïîóòöôúùüûñ';
+  const destino = 'aaaaeeeeiiiioooouuuun';
+  var resultado = texto.toLowerCase();
+  for (var i = 0; i < origen.length; i++) {
+    resultado = resultado.replaceAll(origen[i], destino[i]);
+  }
+  return resultado;
+}
+
 // Lista usuarios admin modernizada
 class AdminUsuariosScreen extends StatefulWidget {
   const AdminUsuariosScreen({super.key});
@@ -18,11 +28,22 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
   List<dynamic> _usuarios = [];
   bool _cargando = true;
   String? _error;
+  final TextEditingController _busquedaCtrl = TextEditingController();
+  String _filtro = '';
 
   @override
   void initState() {
     super.initState();
+    _busquedaCtrl.addListener(() {
+      setState(() => _filtro = _normalizarTexto(_busquedaCtrl.text.trim()));
+    });
     _cargar();
+  }
+
+  @override
+  void dispose() {
+    _busquedaCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _cargar() async {
@@ -83,6 +104,72 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
     } else {
       mostrarAviso(context, r.error!, ok: false);
     }
+  }
+
+  List<dynamic> get _usuariosFiltrados {
+    if (_filtro.isEmpty) return _usuarios;
+    return _usuarios.where((u) {
+      final username = _normalizarTexto((u['nombre_usuario'] ?? '').toString());
+      final email = _normalizarTexto((u['email'] ?? '').toString());
+      final nombre = _normalizarTexto((u['nombre'] ?? '').toString());
+      final apellido1 = _normalizarTexto((u['apellido1'] ?? '').toString());
+      final apellido2 = _normalizarTexto((u['apellido2'] ?? '').toString());
+      final rol = _normalizarTexto((u['rol'] ?? '').toString());
+      return username.contains(_filtro) ||
+          email.contains(_filtro) ||
+          nombre.contains(_filtro) ||
+          apellido1.contains(_filtro) ||
+          apellido2.contains(_filtro) ||
+          rol.contains(_filtro);
+    }).toList();
+  }
+
+  Widget _construirBuscador() {
+    final tieneTexto = _busquedaCtrl.text.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: TextField(
+        controller: _busquedaCtrl,
+        decoration: InputDecoration(
+          hintText: 'Buscar por usuario, correo o rol...',
+          hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+          prefixIcon: Icon(
+            Icons.search_rounded,
+            color: Colors.red.shade800,
+            size: 20,
+          ),
+          suffixIcon: tieneTexto
+              ? IconButton(
+                  icon: const Icon(
+                    Icons.clear_rounded,
+                    size: 20,
+                    color: Colors.grey,
+                  ),
+                  tooltip: 'Limpiar',
+                  onPressed: () => _busquedaCtrl.clear(),
+                )
+              : null,
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 12,
+            horizontal: 16,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.grey.shade300),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: Colors.red.shade800, width: 1.5),
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -192,178 +279,216 @@ class _AdminUsuariosScreenState extends State<AdminUsuariosScreen> {
       );
     }
 
-    if (_usuarios.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.people_outline_rounded,
-              size: 64,
-              color: Colors.grey.shade400,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'No hay usuarios registrados',
-              style: TextStyle(
-                fontSize: 16,
-                color: Colors.grey.shade600,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    final lista = _usuariosFiltrados;
 
-    return ListView.builder(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
-      itemCount: _usuarios.length,
-      itemBuilder: (context, i) {
-        final u = _usuarios[i];
-        final esAdmin = u['rol'] == 'admin';
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.03),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
-            border: Border.all(color: Colors.grey.shade200, width: 1),
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
-              leading: _construirAvatarUsuario(u['avatar_url'], esAdmin),
-              title: Text(
-                u['nombre_usuario'] ?? '',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                  color: Colors.black87,
-                ),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      u['email'] ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
+    return Column(
+      children: [
+        _construirBuscador(),
+        Expanded(
+          child: lista.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: esAdmin
-                                ? Colors.red.shade50
-                                : Colors.blue.shade50,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
+                        Icon(
+                          _filtro.isNotEmpty
+                              ? Icons.search_off_rounded
+                              : Icons.people_outline_rounded,
+                          size: 64,
+                          color: Colors.grey.shade400,
+                        ),
+                        const SizedBox(height: 12),
+                        Flexible(
                           child: Text(
-                            'Rol: ${u['rol']}',
+                            _filtro.isNotEmpty
+                                ? 'No se encontraron usuarios con "${_busquedaCtrl.text.trim()}"'
+                                : 'No hay usuarios registrados',
+                            textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: esAdmin
-                                  ? Colors.red.shade800
-                                  : Colors.blue.shade800,
+                              fontSize: 16,
+                              color: Colors.grey.shade600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              isThreeLine: true,
-              trailing: PopupMenuButton<String>(
-                icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                onSelected: (opcion) {
-                  if (opcion == 'editar') {
-                    _abrirFormulario(u);
-                  } else if (opcion == 'rol') {
-                    _cambiarRol(u);
-                  } else {
-                    _eliminar(u);
-                  }
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'editar',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.edit_rounded,
-                          size: 18,
-                          color: Colors.black54,
-                        ),
-                        SizedBox(width: 10),
-                        Text('Editar datos'),
-                      ],
-                    ),
                   ),
-                  PopupMenuItem(
-                    value: 'rol',
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.admin_panel_settings_rounded,
-                          size: 18,
-                          color: Colors.black54,
+                )
+              : ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 104),
+                  itemCount: lista.length,
+                  itemBuilder: (context, i) {
+                    final u = lista[i];
+                    final esAdmin = u['rol'] == 'admin';
+                    return Container(
+                      margin: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                        border: Border.all(
+                          color: Colors.grey.shade200,
+                          width: 1,
                         ),
-                        SizedBox(width: 10),
-                        Text(esAdmin ? 'Quitar admin' : 'Hacer admin'),
-                      ],
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'eliminar',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_rounded, size: 18, color: Colors.red),
-                        SizedBox(width: 10),
-                        Text(
-                          'Eliminar',
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          leading: _construirAvatarUsuario(
+                            u['avatar_url'],
+                            esAdmin,
+                          ),
+                          title: Text(
+                            u['nombre_usuario'] ?? '',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: Colors.black87,
+                            ),
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  u['email'] ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.grey.shade600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: esAdmin
+                                            ? Colors.red.shade50
+                                            : Colors.blue.shade50,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Rol: ${u['rol']}',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: esAdmin
+                                              ? Colors.red.shade800
+                                              : Colors.blue.shade800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          isThreeLine: true,
+                          trailing: PopupMenuButton<String>(
+                            icon: const Icon(
+                              Icons.more_vert_rounded,
+                              color: Colors.grey,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            onSelected: (opcion) {
+                              if (opcion == 'editar') {
+                                _abrirFormulario(u);
+                              } else if (opcion == 'rol') {
+                                _cambiarRol(u);
+                              } else {
+                                _eliminar(u);
+                              }
+                            },
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: 'editar',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.edit_rounded,
+                                      size: 18,
+                                      color: Colors.black54,
+                                    ),
+                                    SizedBox(width: 10),
+                                    Flexible(child: Text('Editar datos')),
+                                  ],
+                                ),
+                              ),
+                              PopupMenuItem(
+                                value: 'rol',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.admin_panel_settings_rounded,
+                                      size: 18,
+                                      color: Colors.black54,
+                                    ),
+                                    SizedBox(width: 10),
+                                    Flexible(
+                                      child: Text(
+                                        esAdmin
+                                            ? 'Quitar admin'
+                                            : 'Hacer admin',
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'eliminar',
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.delete_rounded,
+                                      size: 18,
+                                      color: Colors.red,
+                                    ),
+                                    SizedBox(width: 10),
+                                    Flexible(
+                                      child: Text(
+                                        'Eliminar',
+                                        style: TextStyle(
+                                          color: Colors.red,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
