@@ -37,11 +37,19 @@ class RutaInfo {
 class ApiService {
   static const String baseUrl = 'https://navafest.onrender.com';
   static final supabase = Supabase.instance.client;
+
+  static String _claveLogin(String usuario) =>
+      'login_${usuario.trim().toLowerCase()}';
+
+  static String _claveVerificacion(String email) =>
+      'verif_${email.trim().toLowerCase()}';
+
   // INICIAR SESIÓN (POST)
   static Future<String?> login(String usuario, String contrasena) async {
     final prefs = await SharedPreferences.getInstance();
+    final String clave = _claveLogin(usuario);
     final int ahoraMs = DateTime.now().millisecondsSinceEpoch;
-    final int bloqueadoHastaMs = prefs.getInt('login_bloqueado_hasta') ?? 0;
+    final int bloqueadoHastaMs = prefs.getInt('${clave}_bloqueado_hasta') ?? 0;
 
     // 1. Comprobar bloqueo local antes siquiera de llamar al servidor
     if (bloqueadoHastaMs > ahoraMs) {
@@ -51,8 +59,8 @@ class ApiService {
 
     // Si el bloqueo anterior ya expiró, reiniciamos el contador local
     if (bloqueadoHastaMs > 0 && bloqueadoHastaMs <= ahoraMs) {
-      await prefs.remove('login_bloqueado_hasta');
-      await prefs.setInt('login_intentos_fallidos', 0);
+      await prefs.remove('${clave}_bloqueado_hasta');
+      await prefs.setInt('${clave}_intentos_fallidos', 0);
     }
 
     try {
@@ -65,8 +73,8 @@ class ApiService {
 
       if (response.statusCode == 200) {
         // Login correcto: limpiamos cualquier intento fallido previo
-        await prefs.remove('login_bloqueado_hasta');
-        await prefs.setInt('login_intentos_fallidos', 0);
+        await prefs.remove('${clave}_bloqueado_hasta');
+        await prefs.setInt('${clave}_intentos_fallidos', 0);
 
         final token = jsonDecode(response.body)['access_token'];
         Sesion.token = token;
@@ -79,17 +87,18 @@ class ApiService {
 
         return null;
       } else if (response.statusCode == 401 || response.statusCode == 429) {
-        final int intentos = (prefs.getInt('login_intentos_fallidos') ?? 0) + 1;
+        final int intentos =
+            (prefs.getInt('${clave}_intentos_fallidos') ?? 0) + 1;
 
         if (response.statusCode == 429 || intentos >= 5) {
           final int finBloqueo =
               DateTime.now().millisecondsSinceEpoch + (10 * 60 * 1000);
-          await prefs.setInt('login_bloqueado_hasta', finBloqueo);
-          await prefs.setInt('login_intentos_fallidos', 5);
+          await prefs.setInt('${clave}_bloqueado_hasta', finBloqueo);
+          await prefs.setInt('${clave}_intentos_fallidos', 5);
           return 'Has superado el límite de 5 intentos. Bloqueado durante 10 minutos.';
         }
 
-        await prefs.setInt('login_intentos_fallidos', intentos);
+        await prefs.setInt('${clave}_intentos_fallidos', intentos);
         final int restantes = 5 - intentos;
         return 'Usuario o contraseña incorrectos. Te quedan $restantes intentos.';
       } else {
@@ -226,6 +235,12 @@ class ApiService {
       if (response.statusCode == 200) {
         return null;
       } else if (response.statusCode == 400) {
+        try {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
+          if (data['detail'] != null) {
+            return data['detail'].toString();
+          }
+        } catch (_) {}
         return 'La contraseña actual no es correcta';
       } else if (response.statusCode == 401) {
         await manejarSesionCaducada();
@@ -490,11 +505,11 @@ class ApiService {
   }
 
   // Comprueba si el usuario está bloqueado por fallar 5 veces el código de correo
-  static Future<String?> comprobarBloqueoVerificacion() async {
+  static Future<String?> comprobarBloqueoVerificacion([String? email]) async {
     final prefs = await SharedPreferences.getInstance();
+    final String clave = _claveVerificacion(email ?? '');
     final int ahoraMs = DateTime.now().millisecondsSinceEpoch;
-    final int bloqueadoHastaMs =
-        prefs.getInt('verificacion_bloqueado_hasta') ?? 0;
+    final int bloqueadoHastaMs = prefs.getInt('${clave}_bloqueado_hasta') ?? 0;
 
     if (bloqueadoHastaMs > ahoraMs) {
       final int mins = ((bloqueadoHastaMs - ahoraMs) / 60000).ceil();
@@ -502,8 +517,8 @@ class ApiService {
     }
 
     if (bloqueadoHastaMs > 0 && bloqueadoHastaMs <= ahoraMs) {
-      await prefs.remove('verificacion_bloqueado_hasta');
-      await prefs.setInt('verificacion_intentos_fallidos', 0);
+      await prefs.remove('${clave}_bloqueado_hasta');
+      await prefs.setInt('${clave}_intentos_fallidos', 0);
     }
     return null;
   }
@@ -520,13 +535,13 @@ class ApiService {
     required String sexo,
     required String fechaNacimiento,
   }) async {
-    final avisoBloqueo = await comprobarBloqueoVerificacion();
+    final avisoBloqueo = await comprobarBloqueoVerificacion(email);
     if (avisoBloqueo != null) {
       return {'ok': false, 'bloqueado': true, 'mensaje': avisoBloqueo};
     }
 
     final prefs = await SharedPreferences.getInstance();
-
+    final String clave = _claveVerificacion(email);
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/auth/verificar-y-registrar'),
@@ -547,8 +562,8 @@ class ApiService {
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        await prefs.remove('verificacion_bloqueado_hasta');
-        await prefs.setInt('verificacion_intentos_fallidos', 0);
+        await prefs.remove('${clave}_bloqueado_hasta');
+        await prefs.setInt('${clave}_intentos_fallidos', 0);
         return {'ok': true, 'bloqueado': false, 'mensaje': null};
       }
 
@@ -572,13 +587,13 @@ class ApiService {
       }
 
       final int intentos =
-          (prefs.getInt('verificacion_intentos_fallidos') ?? 0) + 1;
+          (prefs.getInt('${clave}_intentos_fallidos') ?? 0) + 1;
 
       if (response.statusCode == 429 || intentos >= 5) {
         final int finBloqueo =
             DateTime.now().millisecondsSinceEpoch + (10 * 60 * 1000);
-        await prefs.setInt('verificacion_bloqueado_hasta', finBloqueo);
-        await prefs.setInt('verificacion_intentos_fallidos', 5);
+        await prefs.setInt('${clave}_bloqueado_hasta', finBloqueo);
+        await prefs.setInt('${clave}_intentos_fallidos', 5);
         return {
           'ok': false,
           'bloqueado': true,
@@ -586,7 +601,7 @@ class ApiService {
         };
       }
 
-      await prefs.setInt('verificacion_intentos_fallidos', intentos);
+      await prefs.setInt('${clave}_intentos_fallidos', intentos);
       final int restantes = 5 - intentos;
       return {
         'ok': false,

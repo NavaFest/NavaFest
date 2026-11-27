@@ -35,6 +35,10 @@ class _AjustesScreenState extends State<AjustesScreen> {
   final TextEditingController _passwordConfirmarController =
       TextEditingController();
 
+  bool _esPasswordSegura(String pass) {
+    return RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$').hasMatch(pass);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -150,169 +154,240 @@ class _AjustesScreenState extends State<AjustesScreen> {
   }
 
   void _mostrarDialogoCambiarPassword() {
+    String? errorLocal;
+    bool guardando = false;
+
     showDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          titlePadding: const EdgeInsets.only(top: 24, left: 24, right: 24),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 16,
-          ),
-          actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.lock_reset_rounded,
-                  color: Colors.red.shade800,
-                ),
+      barrierDismissible: !guardando,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setModalState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
               ),
-              const SizedBox(width: 12),
-              const Text('Cambiar Contraseña', style: TextStyle(fontSize: 18)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _passwordActualController,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'Contraseña actual',
-                  prefixIcon: Icon(
-                    Icons.lock_outline_rounded,
-                    color: Colors.red.shade800,
-                  ),
-                  filled: true,
-                  fillColor: Colors.grey.shade100,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
+              titlePadding: const EdgeInsets.only(top: 24, left: 24, right: 24),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 24,
+                vertical: 16,
               ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _passwordNuevaController,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'Nueva contraseña',
-                  prefixIcon: Icon(
-                    Icons.lock_rounded,
-                    color: Colors.red.shade800,
-                  ),
-                  filled: true,
-                  fillColor: Colors.grey.shade100,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _passwordConfirmarController,
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'Repetir nueva contraseña',
-                  prefixIcon: Icon(
-                    Icons.lock_outline_rounded,
-                    color: Colors.red.shade800,
-                  ),
-                  filled: true,
-                  fillColor: Colors.grey.shade100,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                _passwordActualController.clear();
-                _passwordNuevaController.clear();
-                _passwordConfirmarController.clear();
-                Navigator.pop(context);
-              },
-              child: const Text(
-                'Cancelar',
-                style: TextStyle(
-                  color: Colors.grey,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade800,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              onPressed: () async {
-                final actual = _passwordActualController.text.trim();
-                final nueva = _passwordNuevaController.text.trim();
-                final confirmar = _passwordConfirmarController.text.trim();
-
-                if (actual.isEmpty || nueva.isEmpty || confirmar.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Por favor, rellena todos los campos.'),
+              actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              title: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      shape: BoxShape.circle,
                     ),
-                  );
-                  return;
-                }
-
-                if (nueva != confirmar) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Las nuevas contraseñas no coinciden.'),
-                      backgroundColor: Colors.red,
+                    child: Icon(
+                      Icons.lock_reset_rounded,
+                      color: Colors.red.shade800,
                     ),
-                  );
-                  return;
-                }
-
-                final error = await ApiService.cambiarContrasena(actual, nueva);
-                if (!context.mounted) return;
-
-                if (error == null) {
-                  _passwordActualController.clear();
-                  _passwordNuevaController.clear();
-                  _passwordConfirmarController.clear();
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Contraseña modificada con éxito.'),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(error), backgroundColor: Colors.red),
-                  );
-                }
-              },
-              child: const Text(
-                'Guardar',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(width: 12),
+                  const Text(
+                    'Cambiar Contraseña',
+                    style: TextStyle(fontSize: 18),
+                  ),
+                ],
               ),
-            ),
-          ],
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: _passwordActualController,
+                      enabled: !guardando,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: 'Contraseña actual',
+                        prefixIcon: Icon(
+                          Icons.lock_outline_rounded,
+                          color: Colors.red.shade800,
+                        ),
+                        filled: true,
+                        fillColor: Colors.grey.shade100,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _passwordNuevaController,
+                      enabled: !guardando,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: 'Nueva contraseña',
+                        helperText: 'Mín. 8 caracteres, 1 mayúscula, 1 minúscula y 1 número',
+                        helperMaxLines: 2,
+                        prefixIcon: Icon(
+                          Icons.lock_rounded,
+                          color: Colors.red.shade800,
+                        ),
+                        filled: true,
+                        fillColor: Colors.grey.shade100,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _passwordConfirmarController,
+                      enabled: !guardando,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        labelText: 'Repetir nueva contraseña',
+                        prefixIcon: Icon(
+                          Icons.lock_outline_rounded,
+                          color: Colors.red.shade800,
+                        ),
+                        filled: true,
+                        fillColor: Colors.grey.shade100,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    if (errorLocal != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          errorLocal!,
+                          style: TextStyle(
+                            color: Colors.red.shade800,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: guardando
+                      ? null
+                      : () {
+                          _passwordActualController.clear();
+                          _passwordNuevaController.clear();
+                          _passwordConfirmarController.clear();
+                          Navigator.pop(dialogContext);
+                        },
+                  child: const Text(
+                    'Cancelar',
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red.shade800,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: guardando
+                      ? null
+                      : () async {
+                          final actual = _passwordActualController.text.trim();
+                          final nueva = _passwordNuevaController.text.trim();
+                          final confirmar = _passwordConfirmarController.text
+                              .trim();
+
+                          if (actual.isEmpty ||
+                              nueva.isEmpty ||
+                              confirmar.isEmpty) {
+                            setModalState(() {
+                              errorLocal =
+                                  'Por favor, rellena todos los campos.';
+                            });
+                            return;
+                          }
+
+                          if (nueva != confirmar) {
+                            setModalState(() {
+                              errorLocal =
+                                  'Las nuevas contraseñas no coinciden.';
+                            });
+                            return;
+                          }
+
+                          if (!_esPasswordSegura(nueva)) {
+                            setModalState(() {
+                              errorLocal = 'La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.';
+                            });
+                            return;
+                          }
+
+                          setModalState(() {
+                            guardando = true;
+                            errorLocal = null;
+                          });
+
+                          final error = await ApiService.cambiarContrasena(
+                            actual,
+                            nueva,
+                          );
+
+                          if (!dialogContext.mounted) return;
+                          setModalState(() => guardando = false);
+
+                          if (error == null) {
+                            _passwordActualController.clear();
+                            _passwordNuevaController.clear();
+                            _passwordConfirmarController.clear();
+                            Navigator.pop(dialogContext);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Contraseña modificada con éxito.',
+                                  ),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                            }
+                          } else {
+                            setModalState(() {
+                              errorLocal = error;
+                            });
+                          }
+                        },
+                  child: guardando
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Guardar',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                ),
+              ],
+            );
+          },
         );
       },
     );

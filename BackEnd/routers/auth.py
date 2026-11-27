@@ -2,28 +2,19 @@ import os
 import time
 import math
 import uuid
+import re
+import random
 from fastapi import APIRouter, HTTPException, Depends, status, UploadFile, File, Request
 import bcrypt
 import requests
 from sqlalchemy import or_
 from jose import jwt
-from database import SessionLocal
-from models import Usuario
-from schemas import UsuarioOut, LoginRequest, TokenOut, UsuarioUpdate, CambioContrasena
-from models import ahora  
-from seguridad import get_usuario_actual  
-from database import supabase  
-from supabase import create_client
-from models import Usuario, Asistencia, ahora
-import requests
-import re
-
-# Asegúrate de importar tu cliente de supabase configurado en el backend (ej. desde database o un archivo config)
-# from database import supabase 
-
-import random
 from pydantic import BaseModel, EmailStr
 
+from database import SessionLocal
+from models import Usuario, Asistencia, ahora
+from schemas import UsuarioOut, LoginRequest, TokenOut, UsuarioUpdate, CambioContrasena
+from seguridad import get_usuario_actual
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -34,15 +25,27 @@ SECRET_KEY = os.getenv("SECRET_KEY")
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY")
 SENDER_EMAIL = os.getenv("MAIL_USERNAME")
 
-# Diccionario en memoria para almacenar provisionalmente los códigos
-codigos_verificacion = {}
+TIEMPO_BLOQUEO_SEGUNDOS = 600  # 10 minutos
+MAX_INTENTOS_CODIGO = 5
+MAX_INTENTOS_LOGIN = 5
+
+# Diccionarios en memoria para códigos y bloqueos por (ip, identificador_normalizado)
+codigos_verificacion: dict[str, dict] = {}
+codigos_recuperacion: dict[str, dict] = {}
+
+_intentos_codigo: dict[tuple[str, str], dict] = {}
+_intentos_recuperacion: dict[tuple[str, str], dict] = {}
+_intentos_fallidos_login: dict[tuple[str, str], dict] = {}
+
 
 class EmailRequest(BaseModel):
     email: EmailStr
 
+
 class CodigoVerificationRequest(BaseModel):
     email: EmailStr
     codigo: str
+
 
 class RegistroConCodigoRequest(BaseModel):
     email: EmailStr
@@ -66,91 +69,135 @@ class RecuperarConfirmarRequest(BaseModel):
     nueva_contrasena: str
 
 
-codigos_recuperacion: dict[str, dict] = {}
+def _obtener_ip_cliente(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "desconocida"
 
-TIEMPO_BLOQUEO_SEGUNDOS = 600  # 10 minutos
-MAX_INTENTOS_CODIGO = 5
-_intentos_codigo: dict[str, dict] = {}
 
-def _verificar_bloqueo_codigo(request: Request):
-    clave = _obtener_ip_cliente(request)
+def _normalizar_clave(request: Request, identificador: str) -> tuple[str, str]:
+    ip = _obtener_ip_cliente(request)
+    limpio = (identificador or "").strip().lower()
+    return (ip, limpio)
+
+
+def _validar_password_segura(password: str):
+    if (
+        len(password) < 8
+        or not re.search(r"[A-Z]", password)
+        or not re.search(r"[a-z]", password)
+        or not re.search(r"\d", password)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "La contraseña debe tener al menos 8 caracteres, "
+                "una mayúscula, una minúscula y un número."
+            ),
+        )
+
+
+def _verificar_bloqueo_en_diccionario(
+    almacen: dict[tuple[str, str], dict],
+    clave: tuple[str, str],
+    mensaje_bloqueo: str,
+):
     ahora_ts = time.time()
-    registro = _intentos_codigo.get(clave)
+    registro = almacen.get(clave)
 
     if registro and registro.get("bloqueado_hasta", 0) > ahora_ts:
         minutos_restantes = math.ceil((registro["bloqueado_hasta"] - ahora_ts) / 60)
         raise HTTPException(
             status_code=429,
-            detail=f"Has superado el límite de intentos. Inténtalo de nuevo en {minutos_restantes} min."
+            detail=f"{mensaje_bloqueo} Inténtalo de nuevo en {minutos_restantes} min.",
         )
 
 
-def _registrar_fallo_codigo(request: Request):
-    clave = _obtener_ip_cliente(request)
+def _registrar_fallo_en_diccionario(
+    almacen: dict[tuple[str, str], dict],
+    clave: tuple[str, str],
+    max_intentos: int,
+    mensaje_fallo: str,
+):
     ahora_ts = time.time()
-    registro = _intentos_codigo.get(clave)
+    registro = almacen.get(clave)
 
-    if registro and registro.get("bloqueado_hasta", 0) > 0 and registro["bloqueado_hasta"] <= ahora_ts:
+    if (
+        registro
+        and registro.get("bloqueado_hasta", 0) > 0
+        and registro["bloqueado_hasta"] <= ahora_ts
+    ):
         registro = {"intentos": 0, "bloqueado_hasta": 0}
 
     intentos_actuales = (registro["intentos"] if registro else 0) + 1
 
-    if intentos_actuales >= MAX_INTENTOS_CODIGO:
-        _intentos_codigo[clave] = {
+    if intentos_actuales >= max_intentos:
+        almacen[clave] = {
             "intentos": intentos_actuales,
             "bloqueado_hasta": ahora_ts + TIEMPO_BLOQUEO_SEGUNDOS,
         }
         raise HTTPException(
             status_code=429,
-            detail="Has superado el límite de 5 intentos. Bloqueado durante 10 minutos."
+            detail=f"Has superado el límite de {max_intentos} intentos. Bloqueado durante 10 minutos.",
         )
 
-    _intentos_codigo[clave] = {
+    almacen[clave] = {
         "intentos": intentos_actuales,
         "bloqueado_hasta": 0,
     }
-    restantes = MAX_INTENTOS_CODIGO - intentos_actuales
+    restantes = max_intentos - intentos_actuales
     raise HTTPException(
         status_code=400,
-        detail=f"Código incorrecto. Te quedan {restantes} intentos."
+        detail=f"{mensaje_fallo} Te quedan {restantes} intentos.",
     )
 
 
-def _limpiar_fallos_codigo(request: Request):
-    clave = _obtener_ip_cliente(request)
-    _intentos_codigo.pop(clave, None)
-
-
 def _validar_codigo_o_error(email: str, codigo_ingresado: str, request: Request):
-    _verificar_bloqueo_codigo(request)
+    email_limpio = email.strip().lower()
+    clave = _normalizar_clave(request, email_limpio)
+    _verificar_bloqueo_en_diccionario(
+        _intentos_codigo,
+        clave,
+        "Has superado el límite de intentos.",
+    )
 
-    entrada = codigos_verificacion.get(email)
+    entrada = codigos_verificacion.get(email_limpio)
     if not entrada:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No se ha solicitado ningún código para este correo."
+            detail="No se ha solicitado ningún código para este correo.",
         )
 
     if time.time() > entrada["expira_en"]:
-        del codigos_verificacion[email]
+        del codigos_verificacion[email_limpio]
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="El código de verificación ha caducado. Solicita uno nuevo."
+            detail="El código de verificación ha caducado. Solicita uno nuevo.",
         )
 
     if entrada["codigo"] != codigo_ingresado.strip():
-        _registrar_fallo_codigo(request)
+        _registrar_fallo_en_diccionario(
+            _intentos_codigo,
+            clave,
+            MAX_INTENTOS_CODIGO,
+            "Código incorrecto.",
+        )
 
-    _limpiar_fallos_codigo(request)
-    del codigos_verificacion[email]
-
+    _intentos_codigo.pop(clave, None)
+    del codigos_verificacion[email_limpio]
 
 
 @router.post("/solicitar-codigo")
 async def solicitar_codigo(datos: EmailRequest, request: Request):
-    _verificar_bloqueo_codigo(request)
-
     email_limpio = datos.email.strip().lower()
+    clave = _normalizar_clave(request, email_limpio)
+    _verificar_bloqueo_en_diccionario(
+        _intentos_codigo,
+        clave,
+        "Has superado el límite de intentos.",
+    )
+
     db = SessionLocal()
     try:
         usuario_existente = db.query(Usuario).filter(Usuario.email == email_limpio).first()
@@ -206,7 +253,8 @@ async def solicitar_codigo(datos: EmailRequest, request: Request):
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error al enviar el correo con SendGrid: {str(e)}",
         )
-    
+
+
 @router.post("/verificar-codigo")
 def verificar_codigo(datos: CodigoVerificationRequest, request: Request):
     _validar_codigo_o_error(datos.email, datos.codigo, request)
@@ -215,42 +263,53 @@ def verificar_codigo(datos: CodigoVerificationRequest, request: Request):
 
 @router.post("/verificar-y-registrar", response_model=UsuarioOut)
 def verificar_y_registrar(datos: RegistroConCodigoRequest, request: Request):
+    _validar_password_segura(datos.contrasena)
     _validar_codigo_o_error(datos.email, datos.codigo, request)
 
+    email_limpio = datos.email.strip().lower()
+    usuario_limpio = datos.nombre_usuario.strip()
+
     db = SessionLocal()
-    ya_existe = db.query(Usuario).filter(Usuario.email == datos.email).first()
-    if ya_existe:
+    try:
+        ya_existe = db.query(Usuario).filter(Usuario.email == email_limpio).first()
+        if ya_existe:
+            raise HTTPException(status_code=400, detail="Email ya registrado")
+
+        nombre_ocupado = (
+            db.query(Usuario).filter(Usuario.nombre_usuario == usuario_limpio).first()
+        )
+        if nombre_ocupado:
+            raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
+
+        hash_bytes = bcrypt.hashpw(datos.contrasena.encode("utf-8"), bcrypt.gensalt())
+
+        nuevo_usuario = Usuario(
+            nombre_usuario=usuario_limpio,
+            email=email_limpio,
+            contrasena_hash=hash_bytes.decode("utf-8"),
+            nombre=datos.nombre,
+            apellido1=datos.apellido1,
+            apellido2=datos.apellido2,
+            sexo=datos.sexo,
+            fecha_nacimiento=datos.fecha_nacimiento,
+        )
+        db.add(nuevo_usuario)
+        db.commit()
+        db.refresh(nuevo_usuario)
+        return nuevo_usuario
+    finally:
         db.close()
-        raise HTTPException(status_code=400, detail="Email ya registrado")
 
-    nombre_ocupado = db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first()
-    if nombre_ocupado:
-        db.close()
-        raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
-
-    hash_bytes = bcrypt.hashpw(datos.contrasena.encode("utf-8"), bcrypt.gensalt())
-
-    nuevo_usuario = Usuario(
-        nombre_usuario=datos.nombre_usuario,
-        email=datos.email,
-        contrasena_hash=hash_bytes.decode("utf-8"),
-        nombre=datos.nombre,
-        apellido1=datos.apellido1,
-        apellido2=datos.apellido2,
-        sexo=datos.sexo,
-        fecha_nacimiento=datos.fecha_nacimiento,
-    )
-    db.add(nuevo_usuario)
-    db.commit()
-    db.refresh(nuevo_usuario)
-    db.close()
-
-    return nuevo_usuario
 
 @router.post("/recuperar-contrasena/solicitar")
 def solicitar_recuperacion_contrasena(datos: RecuperarSolicitarRequest, request: Request):
-    _verificar_bloqueo_codigo(request)
     email_limpio = datos.email.strip().lower()
+    clave = _normalizar_clave(request, email_limpio)
+    _verificar_bloqueo_en_diccionario(
+        _intentos_recuperacion,
+        clave,
+        "Has superado el límite de intentos de recuperación.",
+    )
 
     db = SessionLocal()
     try:
@@ -258,7 +317,6 @@ def solicitar_recuperacion_contrasena(datos: RecuperarSolicitarRequest, request:
     finally:
         db.close()
 
-    # Respondemos igual aunque no exista para no filtrar correos registrados
     if not usuario:
         return {"mensaje": "Si el correo existe, recibirás un código de recuperación."}
 
@@ -304,10 +362,15 @@ def solicitar_recuperacion_contrasena(datos: RecuperarSolicitarRequest, request:
 
 @router.post("/recuperar-contrasena/confirmar")
 def confirmar_recuperacion_contrasena(datos: RecuperarConfirmarRequest, request: Request):
-    _verificar_bloqueo_codigo(request)
+    email_limpio = datos.email.strip().lower()
+    clave = _normalizar_clave(request, email_limpio)
+    _verificar_bloqueo_en_diccionario(
+        _intentos_recuperacion,
+        clave,
+        "Has superado el límite de intentos de recuperación.",
+    )
     _validar_password_segura(datos.nueva_contrasena)
 
-    email_limpio = datos.email.strip().lower()
     entrada = codigos_recuperacion.get(email_limpio)
     if not entrada:
         raise HTTPException(
@@ -323,7 +386,12 @@ def confirmar_recuperacion_contrasena(datos: RecuperarConfirmarRequest, request:
         )
 
     if entrada["codigo"] != datos.codigo.strip():
-        _registrar_fallo_codigo(request)
+        _registrar_fallo_en_diccionario(
+            _intentos_recuperacion,
+            clave,
+            MAX_INTENTOS_CODIGO,
+            "Código incorrecto.",
+        )
 
     db = SessionLocal()
     try:
@@ -340,56 +408,40 @@ def confirmar_recuperacion_contrasena(datos: RecuperarConfirmarRequest, request:
     finally:
         db.close()
 
-    _limpiar_fallos_codigo(request)
+    _intentos_recuperacion.pop(clave, None)
     del codigos_recuperacion[email_limpio]
     return {"mensaje": "Contraseña restablecida correctamente."}
 
 
-MAX_INTENTOS_LOGIN = 5          # 5 intentos antes de bloquear
-TIEMPO_BLOQUEO_SEGUNDOS = 600   # 10 minutos (600 segundos)
-_intentos_fallidos: dict[str, dict] = {}
-
-def _obtener_ip_cliente(request: Request) -> str:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "desconocida"
-
-def _validar_password_segura(password: str):
-    if (
-        len(password) < 8
-        or not re.search(r"[A-Z]", password)
-        or not re.search(r"[a-z]", password)
-        or not re.search(r"\d", password)
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "La contraseña debe tener al menos 8 caracteres, "
-                "una mayúscula, una minúscula y un número."
-            ),
-        )
-    
 @router.post("/login", response_model=TokenOut)
 def login(datos: LoginRequest, request: Request):
-    clave = _obtener_ip_cliente(request)
+    identificador_limpio = datos.identificador.strip().lower()
+    clave = _normalizar_clave(request, identificador_limpio)
     ahora_ts = time.time()
-    registro = _intentos_fallidos.get(clave)
+    registro = _intentos_fallidos_login.get(clave)
 
-    # 1. Si está bloqueado, rechazar SIEMPRE (aunque ponga bien las credenciales)
     if registro and registro.get("bloqueado_hasta", 0) > ahora_ts:
         segundos_restantes = registro["bloqueado_hasta"] - ahora_ts
         minutos_restantes = math.ceil(segundos_restantes / 60)
         raise HTTPException(
             status_code=429,
-            detail=f"Demasiados intentos fallidos. Inténtalo de nuevo en {minutos_restantes} min."
+            detail=f"Demasiados intentos fallidos. Inténtalo de nuevo en {minutos_restantes} min.",
         )
 
     db = SessionLocal()
-    usuario = db.query(Usuario).filter(
-        or_(Usuario.email == datos.identificador, Usuario.nombre_usuario == datos.identificador)
-    ).first()
-    db.close()
+    try:
+        usuario = (
+            db.query(Usuario)
+            .filter(
+                or_(
+                    Usuario.email == identificador_limpio,
+                    Usuario.nombre_usuario == datos.identificador.strip(),
+                )
+            )
+            .first()
+        )
+    finally:
+        db.close()
 
     contrasena_valida = False
     if usuario is not None:
@@ -398,107 +450,120 @@ def login(datos: LoginRequest, request: Request):
             usuario.contrasena_hash.encode("utf-8"),
         )
 
-    # 2. Si falla usuario O contraseña, sumamos al mismo contador
     if not contrasena_valida:
-        if registro and registro.get("bloqueado_hasta", 0) > 0 and registro["bloqueado_hasta"] <= ahora_ts:
+        if (
+            registro
+            and registro.get("bloqueado_hasta", 0) > 0
+            and registro["bloqueado_hasta"] <= ahora_ts
+        ):
             registro = {"intentos": 0, "bloqueado_hasta": 0}
 
         intentos_actuales = (registro["intentos"] if registro else 0) + 1
 
         if intentos_actuales >= MAX_INTENTOS_LOGIN:
-            _intentos_fallidos[clave] = {
+            _intentos_fallidos_login[clave] = {
                 "intentos": intentos_actuales,
                 "bloqueado_hasta": ahora_ts + TIEMPO_BLOQUEO_SEGUNDOS,
             }
             raise HTTPException(
                 status_code=429,
-                detail="Has superado el límite de 5 intentos. Bloqueado durante 10 minutos."
+                detail="Has superado el límite de 5 intentos. Bloqueado durante 10 minutos.",
             )
 
-        _intentos_fallidos[clave] = {
+        _intentos_fallidos_login[clave] = {
             "intentos": intentos_actuales,
             "bloqueado_hasta": 0,
         }
         restantes = MAX_INTENTOS_LOGIN - intentos_actuales
         raise HTTPException(
             status_code=401,
-            detail=f"Usuario o contraseña incorrectos. Te quedan {restantes} intentos."
+            detail=f"Usuario o contraseña incorrectos. Te quedan {restantes} intentos.",
         )
 
-    # 3. Solo si acierta antes de bloquearse, limpiamos los fallos
-    _intentos_fallidos.pop(clave, None)
+    _intentos_fallidos_login.pop(clave, None)
 
     contenido_token = {"sub": str(usuario.id_usuario), "exp": time.time() + (60 * 60 * 24 * 10)}
     token = jwt.encode(contenido_token, SECRET_KEY, algorithm="HS256")
 
     return {"access_token": token, "token_type": "bearer"}
 
-@router.get("/me", response_model=UsuarioOut)  
+
+@router.get("/me", response_model=UsuarioOut)
 def mi_perfil(usuario: Usuario = Depends(get_usuario_actual)):
     return usuario
 
 
-@router.put("/me", response_model=UsuarioOut)  
+@router.put("/me", response_model=UsuarioOut)
 def editar_perfil(datos: UsuarioUpdate, usuario: Usuario = Depends(get_usuario_actual)):
     db = SessionLocal()
-    yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
+    try:
+        yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
 
-    if datos.nombre_usuario is not None and datos.nombre_usuario != yo.nombre_usuario:
-        nombre_ocupado = db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario).first()
-        if nombre_ocupado:
-            db.close()
-            raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
-        yo.nombre_usuario = datos.nombre_usuario
+        if datos.nombre_usuario is not None and datos.nombre_usuario != yo.nombre_usuario:
+            nombre_ocupado = (
+                db.query(Usuario)
+                .filter(Usuario.nombre_usuario == datos.nombre_usuario)
+                .first()
+            )
+            if nombre_ocupado:
+                raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
+            yo.nombre_usuario = datos.nombre_usuario
 
-    if datos.nombre is not None:
-        yo.nombre = datos.nombre
-    if datos.apellido1 is not None:
-        yo.apellido1 = datos.apellido1
-    if datos.apellido2 is not None:
-        yo.apellido2 = datos.apellido2
-    if datos.sexo is not None:
-        yo.sexo = datos.sexo
-    if datos.fecha_nacimiento is not None:
-        yo.fecha_nacimiento = datos.fecha_nacimiento
-    if "avatar_url" in datos.model_fields_set:
-        yo.avatar_url = datos.avatar_url
+        if datos.nombre is not None:
+            yo.nombre = datos.nombre
+        if datos.apellido1 is not None:
+            yo.apellido1 = datos.apellido1
+        if datos.apellido2 is not None:
+            yo.apellido2 = datos.apellido2
+        if datos.sexo is not None:
+            yo.sexo = datos.sexo
+        if datos.fecha_nacimiento is not None:
+            yo.fecha_nacimiento = datos.fecha_nacimiento
+        if "avatar_url" in datos.model_fields_set:
+            yo.avatar_url = datos.avatar_url
 
-    yo.ultima_modificacion = ahora() 
-    db.commit()
-    db.refresh(yo)
-    db.close()
-    return yo
+        yo.ultima_modificacion = ahora()
+        db.commit()
+        db.refresh(yo)
+        return yo
+    finally:
+        db.close()
 
 
-@router.put("/me/contrasena")  
+@router.put("/me/contrasena")
 def cambiar_contrasena(datos: CambioContrasena, usuario: Usuario = Depends(get_usuario_actual)):
     db = SessionLocal()
-    yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
+    try:
+        yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
 
-    actual_correcta = bcrypt.checkpw(
-        datos.contrasena_actual.encode("utf-8"),
-        yo.contrasena_hash.encode("utf-8"),
-    )
-    if not actual_correcta:
+        actual_correcta = bcrypt.checkpw(
+            datos.contrasena_actual.encode("utf-8"),
+            yo.contrasena_hash.encode("utf-8"),
+        )
+        if not actual_correcta:
+            raise HTTPException(status_code=400, detail="La contraseña actual no es correcta")
+
+        _validar_password_segura(datos.contrasena_nueva)
+
+        hash_bytes = bcrypt.hashpw(
+            datos.contrasena_nueva.encode("utf-8"), bcrypt.gensalt()
+        )
+        yo.contrasena_hash = hash_bytes.decode("utf-8")
+        yo.ultima_modificacion = ahora()
+        db.commit()
+        return {"mensaje": "Contraseña cambiada correctamente"}
+    finally:
         db.close()
-        raise HTTPException(status_code=400, detail="La contraseña actual no es correcta")
-    
-    hash_bytes = bcrypt.hashpw(datos.contrasena_nueva.encode("utf-8"), bcrypt.gensalt())
-    yo.contrasena_hash = hash_bytes.decode("utf-8")
-    db.commit()
-    db.close()
-    return {"mensaje": "Contraseña cambiada correctamente"}
 
 
-# ENDPOINT DE AVATAR (Ajustado con prefijo /auth/avatar para mantener consistencia con el router)
 @router.post("/avatar")
 async def actualizar_avatar(
     avatar: UploadFile = File(...),
-    usuario: Usuario = Depends(get_usuario_actual)
+    usuario: Usuario = Depends(get_usuario_actual),
 ):
     try:
         contenido_bytes = await avatar.read()
-        
+
         if len(contenido_bytes) > 5 * 1024 * 1024:
             raise HTTPException(status_code=400, detail="La imagen supera los 5MB permitidos")
 
@@ -508,40 +573,39 @@ async def actualizar_avatar(
         url = os.getenv("SUPABASE_URL").strip().rstrip("/")
         key = os.getenv("SUPABASE_KEY").strip()
 
-        # Construimos la URL directa de la API de Storage de Supabase
         storage_url = f"{url}/storage/v1/object/Avatares/{nombre_archivo}"
-        
+
         headers = {
             "apikey": key,
             "Authorization": f"Bearer {key}",
-            "Content-Type": avatar.content_type or "image/jpeg"
+            "Content-Type": avatar.content_type or "image/jpeg",
         }
 
-        # Petición HTTP directa (evita problemas de DNS internos de la librería supabase-py)
         response = requests.post(storage_url, data=contenido_bytes, headers=headers)
-        
+
         if response.status_code not in [200, 201]:
             print(f"Error de Supabase Storage: {response.text}")
             raise HTTPException(status_code=500, detail=f"Error en Supabase: {response.text}")
 
-        # URL pública directa generada por la estructura de Supabase
         url_publica = f"{url}/storage/v1/object/public/Avatares/{nombre_archivo}"
 
-        # Actualizar la base de datos
         db = SessionLocal()
-        yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
-        if yo:
-            yo.avatar_url = url_publica
-            yo.ultima_modificacion = ahora()
-            db.commit()
-        db.close()
+        try:
+            yo = db.query(Usuario).filter(Usuario.id_usuario == usuario.id_usuario).first()
+            if yo:
+                yo.avatar_url = url_publica
+                yo.ultima_modificacion = ahora()
+                db.commit()
+        finally:
+            db.close()
 
         return {"ok": True, "avatar_url": url_publica, "mensaje": "Avatar actualizado correctamente"}
 
+    except HTTPException:
+        raise
     except Exception as e:
         print(f"ERROR CRÍTICO AL SUBIR AVATAR: {str(e)}")
         raise HTTPException(status_code=500, detail=str(e))
-
 
 
 @router.delete("/me")
@@ -558,4 +622,3 @@ def eliminar_mi_cuenta(usuario: Usuario = Depends(get_usuario_actual)):
         return {"eliminado": True, "mensaje": "Cuenta eliminada permanentemente"}
     finally:
         db.close()
-
