@@ -435,6 +435,115 @@ class ApiService {
     }
   }
 
+  // Comprueba si el usuario está bloqueado por fallar 5 veces el código de correo
+  static Future<String?> comprobarBloqueoVerificacion() async {
+    final prefs = await SharedPreferences.getInstance();
+    final int ahoraMs = DateTime.now().millisecondsSinceEpoch;
+    final int bloqueadoHastaMs =
+        prefs.getInt('verificacion_bloqueado_hasta') ?? 0;
+
+    if (bloqueadoHastaMs > ahoraMs) {
+      final int mins = ((bloqueadoHastaMs - ahoraMs) / 60000).ceil();
+      return 'Has superado el límite de intentos. Inténtalo de nuevo en $mins min.';
+    }
+
+    if (bloqueadoHastaMs > 0 && bloqueadoHastaMs <= ahoraMs) {
+      await prefs.remove('verificacion_bloqueado_hasta');
+      await prefs.setInt('verificacion_intentos_fallidos', 0);
+    }
+    return null;
+  }
+
+  // Verifica el código y registra al usuario controlando los 5 intentos / 10 min
+  static Future<Map<String, dynamic>> verificarYRegistrarConBloqueo({
+    required String email,
+    required String codigo,
+    required String nombreUsuario,
+    required String contrasena,
+    required String nombre,
+    required String apellido1,
+    String? apellido2,
+    required String sexo,
+    required String fechaNacimiento,
+  }) async {
+    final avisoBloqueo = await comprobarBloqueoVerificacion();
+    if (avisoBloqueo != null) {
+      return {'ok': false, 'bloqueado': true, 'mensaje': avisoBloqueo};
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/verificar-y-registrar'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'codigo': codigo,
+          'nombre_usuario': nombreUsuario,
+          'contrasena': contrasena,
+          'nombre': nombre,
+          'apellido1': apellido1,
+          'apellido2': (apellido2 != null && apellido2.isNotEmpty)
+              ? apellido2
+              : null,
+          'sexo': sexo,
+          'fecha_nacimiento': fechaNacimiento,
+        }),
+      );
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        await prefs.remove('verificacion_bloqueado_hasta');
+        await prefs.setInt('verificacion_intentos_fallidos', 0);
+        return {'ok': true, 'bloqueado': false, 'mensaje': null};
+      }
+
+      String detail = 'El código de verificación es incorrecto.';
+      try {
+        final errorData = jsonDecode(utf8.decode(response.bodyBytes));
+        if (errorData['detail'] != null) {
+          detail = errorData['detail'].toString();
+        }
+      } catch (_) {}
+
+      // Si el error es porque el email o usuario ya existen, no lo contamos como código erróneo
+      if (detail.contains('ya registrado')) {
+        return {'ok': false, 'bloqueado': true, 'mensaje': detail};
+      }
+
+      final int intentos =
+          (prefs.getInt('verificacion_intentos_fallidos') ?? 0) + 1;
+
+      if (response.statusCode == 429 || intentos >= 5) {
+        final int finBloqueo =
+            DateTime.now().millisecondsSinceEpoch + (10 * 60 * 1000);
+        await prefs.setInt('verificacion_bloqueado_hasta', finBloqueo);
+        await prefs.setInt('verificacion_intentos_fallidos', 5);
+        return {
+          'ok': false,
+          'bloqueado': true,
+          'mensaje':
+              'Has superado el límite de 5 intentos. Bloqueado durante 10 minutos.',
+        };
+      }
+
+      await prefs.setInt('verificacion_intentos_fallidos', intentos);
+      final int restantes = 5 - intentos;
+      return {
+        'ok': false,
+        'bloqueado': false,
+        'mensaje': 'Código incorrecto. Te quedan $restantes intentos.',
+      };
+    } catch (e) {
+      return {
+        'ok': false,
+        'bloqueado': false,
+        'mensaje': 'Error de conexión: $e',
+      };
+    }
+  }
+  
+
   // OBTENER TODAS LAS FIESTAS SIN FILTRAR (GET /fiestas/todas, CON TOKEN)
   static Future<List<dynamic>?> obtenerTodasLasFiestas() async {
     try {

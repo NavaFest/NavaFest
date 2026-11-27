@@ -52,9 +52,61 @@ class RegistroConCodigoRequest(BaseModel):
     sexo: str
     fecha_nacimiento: str
 
+MAX_INTENTOS_CODIGO = 5
+_intentos_codigo: dict[str, dict] = {}
+
+def _verificar_bloqueo_codigo(request: Request):
+    clave = _obtener_ip_cliente(request)
+    ahora_ts = time.time()
+    registro = _intentos_codigo.get(clave)
+
+    if registro and registro.get("bloqueado_hasta", 0) > ahora_ts:
+        minutos_restantes = math.ceil((registro["bloqueado_hasta"] - ahora_ts) / 60)
+        raise HTTPException(
+            status_code=429,
+            detail=f"Has superado el límite de intentos. Inténtalo de nuevo en {minutos_restantes} min."
+        )
+
+
+def _registrar_fallo_codigo(request: Request):
+    clave = _obtener_ip_cliente(request)
+    ahora_ts = time.time()
+    registro = _intentos_codigo.get(clave)
+
+    if registro and registro.get("bloqueado_hasta", 0) > 0 and registro["bloqueado_hasta"] <= ahora_ts:
+        registro = {"intentos": 0, "bloqueado_hasta": 0}
+
+    intentos_actuales = (registro["intentos"] if registro else 0) + 1
+
+    if intentos_actuales >= MAX_INTENTOS_CODIGO:
+        _intentos_codigo[clave] = {
+            "intentos": intentos_actuales,
+            "bloqueado_hasta": ahora_ts + TIEMPO_BLOQUEO_SEGUNDOS,
+        }
+        raise HTTPException(
+            status_code=429,
+            detail="Has superado el límite de 5 intentos. Bloqueado durante 10 minutos."
+        )
+
+    _intentos_codigo[clave] = {
+        "intentos": intentos_actuales,
+        "bloqueado_hasta": 0,
+    }
+    restantes = MAX_INTENTOS_CODIGO - intentos_actuales
+    raise HTTPException(
+        status_code=400,
+        detail=f"Código incorrecto. Te quedan {restantes} intentos."
+    )
+
+
+def _limpiar_fallos_codigo(request: Request):
+    clave = _obtener_ip_cliente(request)
+    _intentos_codigo.pop(clave, None)
 
 @router.post("/solicitar-codigo")
-async def solicitar_codigo(datos: EmailRequest):
+async def solicitar_codigo(datos: EmailRequest, request: Request):
+    _verificar_bloqueo_codigo(request)
+
     codigo_aleatorio = str(random.randint(100000, 999999))
     codigos_verificacion[datos.email] = codigo_aleatorio
 
@@ -94,9 +146,10 @@ async def solicitar_codigo(datos: EmailRequest):
             detail=f"Error al enviar el correo con SendGrid: {str(e)}"
         )
 
-
 @router.post("/verificar-codigo")
-def verificar_codigo(datos: CodigoVerificationRequest):
+def verificar_codigo(datos: CodigoVerificationRequest, request: Request):
+    _verificar_bloqueo_codigo(request)
+
     codigo_guardado = codigos_verificacion.get(datos.email)
 
     if not codigo_guardado:
@@ -106,17 +159,16 @@ def verificar_codigo(datos: CodigoVerificationRequest):
         )
 
     if codigo_guardado != datos.codigo.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="El código de verificación es incorrecto."
-        )
+        _registrar_fallo_codigo(request)
 
+    _limpiar_fallos_codigo(request)
     del codigos_verificacion[datos.email]
     return {"mensaje": "Correo verificado correctamente."}
 
-
 @router.post("/verificar-y-registrar", response_model=UsuarioOut)
-def verificar_y_registrar(datos: RegistroConCodigoRequest):
+def verificar_y_registrar(datos: RegistroConCodigoRequest, request: Request):
+    _verificar_bloqueo_codigo(request)
+
     codigo_guardado = codigos_verificacion.get(datos.email)
 
     if not codigo_guardado:
@@ -126,11 +178,9 @@ def verificar_y_registrar(datos: RegistroConCodigoRequest):
         )
 
     if codigo_guardado != datos.codigo.strip():
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="El código de verificación es incorrecto."
-        )
+        _registrar_fallo_codigo(request)
 
+    _limpiar_fallos_codigo(request)
     del codigos_verificacion[datos.email]
 
     db = SessionLocal()
