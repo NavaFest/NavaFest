@@ -11,12 +11,21 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _emailRecuperacionController =
+      TextEditingController();
+  final TextEditingController _codigoRecuperacionController =
+      TextEditingController();
+  final TextEditingController _nuevaPassRecuperacionController =
+      TextEditingController();
   bool _cargando = false;
 
   @override
   void dispose() {
     _usernameController.dispose();
     _passwordController.dispose();
+    _emailRecuperacionController.dispose();
+    _codigoRecuperacionController.dispose();
+    _nuevaPassRecuperacionController.dispose();
     super.dispose();
   }
 
@@ -26,11 +35,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _mostrarDialogoOlvidoContrasena() async {
     final textoInicial = _usernameController.text.trim();
-    final emailController = TextEditingController(
-      text: textoInicial.contains('@') ? textoInicial : '',
-    );
-    final codigoController = TextEditingController();
-    final nuevaPassController = TextEditingController();
+    _emailRecuperacionController.text = textoInicial.contains('@')
+        ? textoInicial
+        : '';
+    _codigoRecuperacionController.clear();
+    _nuevaPassRecuperacionController.clear();
 
     bool codigoEnviado = false;
     bool enviando = false;
@@ -88,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
                     TextField(
-                      controller: emailController,
+                      controller: _emailRecuperacionController,
                       enabled: !codigoEnviado && !enviando,
                       keyboardType: TextInputType.emailAddress,
                       decoration: InputDecoration(
@@ -115,7 +124,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     if (codigoEnviado) ...[
                       const SizedBox(height: 12),
                       TextField(
-                        controller: codigoController,
+                        controller: _codigoRecuperacionController,
                         enabled: !enviando,
                         keyboardType: TextInputType.number,
                         maxLength: 6,
@@ -143,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 12),
                       TextField(
-                        controller: nuevaPassController,
+                        controller: _nuevaPassRecuperacionController,
                         enabled: !enviando,
                         obscureText: true,
                         decoration: InputDecoration(
@@ -205,7 +214,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   onPressed: enviando
                       ? null
                       : () async {
-                          final email = emailController.text.trim();
+                          final email = _emailRecuperacionController.text
+                              .trim();
                           if (email.isEmpty || !email.contains('@')) {
                             setModalState(() {
                               errorLocal =
@@ -237,8 +247,11 @@ class _LoginScreenState extends State<LoginScreen> {
                             return;
                           }
 
-                          final codigo = codigoController.text.trim();
-                          final nuevaPass = nuevaPassController.text.trim();
+                          final codigo = _codigoRecuperacionController.text
+                              .trim();
+                          final nuevaPass = _nuevaPassRecuperacionController
+                              .text
+                              .trim();
 
                           if (codigo.length < 6) {
                             setModalState(() {
@@ -315,12 +328,6 @@ class _LoginScreenState extends State<LoginScreen> {
         );
       },
     );
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      emailController.dispose();
-      codigoController.dispose();
-      nuevaPassController.dispose();
-    });
   }
 
   @override
