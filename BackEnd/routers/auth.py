@@ -16,6 +16,7 @@ from database import supabase
 from supabase import create_client
 from models import Usuario, Asistencia, ahora
 import requests
+import re
 
 # Asegúrate de importar tu cliente de supabase configurado en el backend (ej. desde database o un archivo config)
 # from database import supabase 
@@ -54,6 +55,18 @@ class RegistroConCodigoRequest(BaseModel):
     sexo: str
     fecha_nacimiento: str
 
+
+class RecuperarSolicitarRequest(BaseModel):
+    email: EmailStr
+
+
+class RecuperarConfirmarRequest(BaseModel):
+    email: EmailStr
+    codigo: str
+    nueva_contrasena: str
+
+
+codigos_recuperacion: dict[str, dict] = {}
 
 TIEMPO_BLOQUEO_SEGUNDOS = 600  # 10 minutos
 MAX_INTENTOS_CODIGO = 5
@@ -137,8 +150,21 @@ def _validar_codigo_o_error(email: str, codigo_ingresado: str, request: Request)
 async def solicitar_codigo(datos: EmailRequest, request: Request):
     _verificar_bloqueo_codigo(request)
 
+    email_limpio = datos.email.strip().lower()
+    db = SessionLocal()
+    try:
+        usuario_existente = db.query(Usuario).filter(Usuario.email == email_limpio).first()
+    finally:
+        db.close()
+
+    if usuario_existente:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Este correo electrónico ya está registrado.",
+        )
+
     codigo_aleatorio = str(random.randint(100000, 999999))
-    codigos_verificacion[datos.email] = {
+    codigos_verificacion[email_limpio] = {
         "codigo": codigo_aleatorio,
         "expira_en": time.time() + TIEMPO_BLOQUEO_SEGUNDOS,
     }
@@ -146,11 +172,11 @@ async def solicitar_codigo(datos: EmailRequest, request: Request):
     url = "https://api.sendgrid.com/v3/mail/send"
     headers = {
         "Authorization": f"Bearer {SENDGRID_API_KEY}",
-        "content-type": "application/json"
+        "content-type": "application/json",
     }
-    
+
     payload = {
-        "personalizations": [{"to": [{"email": datos.email}]}],
+        "personalizations": [{"to": [{"email": email_limpio}]}],
         "from": {"email": SENDER_EMAIL, "name": "NavaFest"},
         "subject": "Código de Verificación - NavaFest",
         "content": [
@@ -158,28 +184,29 @@ async def solicitar_codigo(datos: EmailRequest, request: Request):
                 "type": "text/html",
                 "value": f"""
                     <div style="font-family: Arial, sans-serif; padding: 20px;">
-                        <h2>¡Bienvenido a NavaFest! </h2>
+                        <h2>¡Bienvenido a NavaFest!</h2>
                         <p>Tu código de verificación para completar el registro es:</p>
                         <h1 style="color: #E51400; letter-spacing: 5px;">{codigo_aleatorio}</h1>
                         <p style="color: #666; font-size: 13px;">Este código caduca en 10 minutos.</p>
                         <p>Si no has solicitado este correo, puedes ignorar este mensaje.</p>
                     </div>
-                """
+                """,
             }
-        ]
+        ],
     }
     try:
         response = requests.post(url, json=payload, headers=headers)
         if response.status_code in [200, 201, 202]:
             return {"message": "Código enviado con éxito"}
-        else:
-            raise Exception(response.text)
+        raise Exception(response.text)
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al enviar el correo con SendGrid: {str(e)}"
+            detail=f"Error al enviar el correo con SendGrid: {str(e)}",
         )
-
+    
 @router.post("/verificar-codigo")
 def verificar_codigo(datos: CodigoVerificationRequest, request: Request):
     _validar_codigo_o_error(datos.email, datos.codigo, request)
@@ -220,6 +247,103 @@ def verificar_y_registrar(datos: RegistroConCodigoRequest, request: Request):
 
     return nuevo_usuario
 
+@router.post("/recuperar-contrasena/solicitar")
+def solicitar_recuperacion_contrasena(datos: RecuperarSolicitarRequest, request: Request):
+    _verificar_bloqueo_codigo(request)
+    email_limpio = datos.email.strip().lower()
+
+    db = SessionLocal()
+    try:
+        usuario = db.query(Usuario).filter(Usuario.email == email_limpio).first()
+    finally:
+        db.close()
+
+    # Respondemos igual aunque no exista para no filtrar correos registrados
+    if not usuario:
+        return {"mensaje": "Si el correo existe, recibirás un código de recuperación."}
+
+    codigo_aleatorio = str(random.randint(100000, 999999))
+    codigos_recuperacion[email_limpio] = {
+        "codigo": codigo_aleatorio,
+        "expira_en": time.time() + TIEMPO_BLOQUEO_SEGUNDOS,
+    }
+
+    url = "https://api.sendgrid.com/v3/mail/send"
+    headers = {
+        "Authorization": f"Bearer {SENDGRID_API_KEY}",
+        "content-type": "application/json",
+    }
+    payload = {
+        "personalizations": [{"to": [{"email": email_limpio}]}],
+        "from": {"email": SENDER_EMAIL, "name": "NavaFest"},
+        "subject": "Recuperar contraseña - NavaFest",
+        "content": [
+            {
+                "type": "text/html",
+                "value": f"""
+                    <div style="font-family: Arial, sans-serif; padding: 20px;">
+                        <h2>Recuperación de contraseña - NavaFest</h2>
+                        <p>Usa este código de 6 dígitos para restablecer tu contraseña:</p>
+                        <h1 style="color: #E51400; letter-spacing: 5px;">{codigo_aleatorio}</h1>
+                        <p style="color: #666; font-size: 13px;">Este código caduca en 10 minutos.</p>
+                        <p>Si no has solicitado este cambio, ignora este correo.</p>
+                    </div>
+                """,
+            }
+        ],
+    }
+    response = requests.post(url, json=payload, headers=headers)
+    if response.status_code not in [200, 201, 202]:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="No se pudo enviar el correo de recuperación.",
+        )
+
+    return {"mensaje": "Si el correo existe, recibirás un código de recuperación."}
+
+
+@router.post("/recuperar-contrasena/confirmar")
+def confirmar_recuperacion_contrasena(datos: RecuperarConfirmarRequest, request: Request):
+    _verificar_bloqueo_codigo(request)
+    _validar_password_segura(datos.nueva_contrasena)
+
+    email_limpio = datos.email.strip().lower()
+    entrada = codigos_recuperacion.get(email_limpio)
+    if not entrada:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se ha solicitado ningún código de recuperación para este correo.",
+        )
+
+    if time.time() > entrada["expira_en"]:
+        del codigos_recuperacion[email_limpio]
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El código ha caducado. Solicita uno nuevo.",
+        )
+
+    if entrada["codigo"] != datos.codigo.strip():
+        _registrar_fallo_codigo(request)
+
+    db = SessionLocal()
+    try:
+        usuario = db.query(Usuario).filter(Usuario.email == email_limpio).first()
+        if not usuario:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+        hash_bytes = bcrypt.hashpw(
+            datos.nueva_contrasena.encode("utf-8"), bcrypt.gensalt()
+        )
+        usuario.contrasena_hash = hash_bytes.decode("utf-8")
+        usuario.ultima_modificacion = ahora()
+        db.commit()
+    finally:
+        db.close()
+
+    _limpiar_fallos_codigo(request)
+    del codigos_recuperacion[email_limpio]
+    return {"mensaje": "Contraseña restablecida correctamente."}
+
 
 MAX_INTENTOS_LOGIN = 5          # 5 intentos antes de bloquear
 TIEMPO_BLOQUEO_SEGUNDOS = 600   # 10 minutos (600 segundos)
@@ -231,7 +355,21 @@ def _obtener_ip_cliente(request: Request) -> str:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "desconocida"
 
-
+def _validar_password_segura(password: str):
+    if (
+        len(password) < 8
+        or not re.search(r"[A-Z]", password)
+        or not re.search(r"[a-z]", password)
+        or not re.search(r"\d", password)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "La contraseña debe tener al menos 8 caracteres, "
+                "una mayúscula, una minúscula y un número."
+            ),
+        )
+    
 @router.post("/login", response_model=TokenOut)
 def login(datos: LoginRequest, request: Request):
     clave = _obtener_ip_cliente(request)

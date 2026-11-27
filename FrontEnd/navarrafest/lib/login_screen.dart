@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:navarrafest/services/api_service.dart';
 
-import 'main_navegacion_screen.dart';
-
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -20,6 +18,309 @@ class _LoginScreenState extends State<LoginScreen> {
     _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  bool _esPasswordSegura(String pass) {
+    return RegExp(r'^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$').hasMatch(pass);
+  }
+
+  Future<void> _mostrarDialogoOlvidoContrasena() async {
+    final textoInicial = _usernameController.text.trim();
+    final emailController = TextEditingController(
+      text: textoInicial.contains('@') ? textoInicial : '',
+    );
+    final codigoController = TextEditingController();
+    final nuevaPassController = TextEditingController();
+
+    bool codigoEnviado = false;
+    bool enviando = false;
+    String? errorLocal;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: !enviando,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setModalState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+              contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              title: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.lock_reset_rounded,
+                      color: Colors.red.shade800,
+                      size: 24,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      '¿Has olvidado tu contraseña?',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      codigoEnviado
+                          ? 'Revisa tu bandeja e introduce el código de 6 dígitos junto con tu nueva contraseña.'
+                          : 'Introduce el correo electrónico de tu cuenta y te enviaremos un código de verificación.',
+                      style: TextStyle(fontSize: 13, color: Colors.grey[700]),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: emailController,
+                      enabled: !codigoEnviado && !enviando,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: InputDecoration(
+                        labelText: 'Correo electrónico',
+                        prefixIcon: Icon(
+                          Icons.email_outlined,
+                          color: Colors.red.shade800,
+                        ),
+                        filled: true,
+                        fillColor: Colors.grey.shade100,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide.none,
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: Colors.red.shade800,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (codigoEnviado) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: codigoController,
+                        enabled: !enviando,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        decoration: InputDecoration(
+                          labelText: 'Código de 6 dígitos',
+                          counterText: '',
+                          prefixIcon: Icon(
+                            Icons.pin_outlined,
+                            color: Colors.red.shade800,
+                          ),
+                          filled: true,
+                          fillColor: Colors.grey.shade100,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: Colors.red.shade800,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: nuevaPassController,
+                        enabled: !enviando,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          labelText: 'Nueva contraseña',
+                          helperText: 'Mín. 8 caracteres, 1 mayúscula, 1 minúscula y 1 número',
+                          helperMaxLines: 2,
+                          prefixIcon: Icon(
+                            Icons.lock_outline,
+                            color: Colors.red.shade800,
+                          ),
+                          filled: true,
+                          fillColor: Colors.grey.shade100,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: Colors.red.shade800,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (errorLocal != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          errorLocal!,
+                          style: TextStyle(
+                            color: Colors.red.shade800,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: enviando
+                      ? null
+                      : () => Navigator.of(dialogContext).pop(),
+                  child: Text(
+                    'Cancelar',
+                    style: TextStyle(color: Colors.grey[700]),
+                  ),
+                ),
+                ElevatedButton(
+                  onPressed: enviando
+                      ? null
+                      : () async {
+                          final email = emailController.text.trim();
+                          if (email.isEmpty || !email.contains('@')) {
+                            setModalState(() {
+                              errorLocal =
+                                  'Introduce un correo electrónico válido.';
+                            });
+                            return;
+                          }
+
+                          if (!codigoEnviado) {
+                            setModalState(() {
+                              enviando = true;
+                              errorLocal = null;
+                            });
+
+                            final error =
+                                await ApiService.solicitarRecuperacionContrasena(
+                                  email,
+                                );
+
+                            if (!dialogContext.mounted) return;
+                            setModalState(() {
+                              enviando = false;
+                              if (error == null) {
+                                codigoEnviado = true;
+                              } else {
+                                errorLocal = error;
+                              }
+                            });
+                            return;
+                          }
+
+                          final codigo = codigoController.text.trim();
+                          final nuevaPass = nuevaPassController.text.trim();
+
+                          if (codigo.length < 6) {
+                            setModalState(() {
+                              errorLocal =
+                                  'Introduce el código de 6 dígitos completo.';
+                            });
+                            return;
+                          }
+
+                          if (!_esPasswordSegura(nuevaPass)) {
+                            setModalState(() {
+                              errorLocal = 'La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula y un número.';
+                            });
+                            return;
+                          }
+
+                          setModalState(() {
+                            enviando = true;
+                            errorLocal = null;
+                          });
+
+                          final errorConfirmar =
+                              await ApiService.confirmarRecuperacionContrasena(
+                                email: email,
+                                codigo: codigo,
+                                nuevaContrasena: nuevaPass,
+                              );
+
+                          if (!dialogContext.mounted) return;
+                          setModalState(() => enviando = false);
+
+                          if (errorConfirmar == null) {
+                            Navigator.of(dialogContext).pop();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Contraseña actualizada. Ya puedes iniciar sesión.',
+                                  ),
+                                  backgroundColor: Colors.green,
+                                ),
+                              );
+                            }
+                          } else {
+                            setModalState(() {
+                              errorLocal = errorConfirmar;
+                            });
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.red.shade800,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: enviando
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          codigoEnviado ? 'Restablecer' : 'Enviar código',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      emailController.dispose();
+      codigoController.dispose();
+      nuevaPassController.dispose();
+    });
   }
 
   @override
@@ -148,7 +449,34 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 6),
+
+                        // Enlace "¿Has olvidado tu contraseña?"
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _cargando
+                                ? null
+                                : _mostrarDialogoOlvidoContrasena,
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              '¿Has olvidado tu contraseña?',
+                              style: TextStyle(
+                                color: Colors.red.shade800,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 22),
 
                         // Botón Entrar
                         ElevatedButton(

@@ -406,17 +406,71 @@ class ApiService {
   }
 
   // Petición para solicitar el envío del código de 6 dígitos al correo
-  static Future<bool> solicitarCodigoVerificacion(String email) async {
+  // Petición para solicitar el envío del código de 6 dígitos al correo
+  // Devuelve null si se envió bien, o el mensaje de error si falla (p. ej. email ya registrado)
+  static Future<String?> solicitarCodigoVerificacion(String email) async {
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/auth/solicitar-codigo'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'email': email}),
       );
-      return response.statusCode == 200;
+      if (response.statusCode == 200) {
+        return null;
+      }
+      try {
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
+        if (data['detail'] != null) {
+          return data['detail'].toString();
+        }
+      } catch (_) {}
+      return 'Error al enviar el correo de verificación. Revisa el email.';
     } catch (e) {
       print('❌ Error al solicitar código: $e');
-      return false;
+      return 'Error de conexión con el servidor.';
+    }
+  }
+
+  static Future<String?> solicitarRecuperacionContrasena(String email) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/recuperar-contrasena/solicitar'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email}),
+      );
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (response.statusCode == 200) {
+        return null;
+      }
+      return data['detail']?.toString() ?? 'No se pudo enviar el código.';
+    } catch (e) {
+      return 'Error de conexión con el servidor.';
+    }
+  }
+
+  static Future<String?> confirmarRecuperacionContrasena({
+    required String email,
+    required String codigo,
+    required String nuevaContrasena,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/auth/recuperar-contrasena/confirmar'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+          'codigo': codigo,
+          'nueva_contrasena': nuevaContrasena,
+        }),
+      );
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (response.statusCode == 200) {
+        return null;
+      }
+      return data['detail']?.toString() ??
+          'No se pudo restablecer la contraseña.';
+    } catch (e) {
+      return 'Error de conexión con el servidor.';
     }
   }
 
