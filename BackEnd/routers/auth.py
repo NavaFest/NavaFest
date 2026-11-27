@@ -416,17 +416,10 @@ def confirmar_recuperacion_contrasena(datos: RecuperarConfirmarRequest, request:
 @router.post("/login", response_model=TokenOut)
 def login(datos: LoginRequest, request: Request):
     identificador_limpio = datos.identificador.strip().lower()
-    clave = _normalizar_clave(request, identificador_limpio)
+    ip = _obtener_ip_cliente(request)
     ahora_ts = time.time()
-    registro = _intentos_fallidos_login.get(clave)
 
-    if registro and registro.get("bloqueado_hasta", 0) > ahora_ts:
-        segundos_restantes = registro["bloqueado_hasta"] - ahora_ts
-        minutos_restantes = math.ceil(segundos_restantes / 60)
-        raise HTTPException(
-            status_code=429,
-            detail=f"Demasiados intentos fallidos. Inténtalo de nuevo en {minutos_restantes} min.",
-        )
+    
 
     db = SessionLocal()
     try:
@@ -443,6 +436,22 @@ def login(datos: LoginRequest, request: Request):
     finally:
         db.close()
 
+    # Si el usuario existe, la clave usa su id_usuario: así da igual si pone correo o nombre de usuario
+    if usuario is not None:
+        clave = (ip, f"user:{usuario.id_usuario}")
+    else:
+        clave = (ip, f"unknown:{identificador_limpio}")
+
+    registro = _intentos_fallidos_login.get(clave)
+
+    if registro and registro.get("bloqueado_hasta", 0) > ahora_ts:
+            segundos_restantes = registro["bloqueado_hasta"] - ahora_ts
+            minutos_restantes = math.ceil(segundos_restantes / 60)
+            raise HTTPException(
+                status_code=429,
+                detail=f"Demasiados intentos fallidos. Inténtalo de nuevo en {minutos_restantes} min.",
+            )
+    
     contrasena_valida = False
     if usuario is not None:
         contrasena_valida = bcrypt.checkpw(

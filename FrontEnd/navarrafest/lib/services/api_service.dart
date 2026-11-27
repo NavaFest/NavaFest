@@ -87,6 +87,12 @@ class ApiService {
 
         return null;
       } else if (response.statusCode == 401 || response.statusCode == 429) {
+        String? mensajeServidor;
+        try {
+          final data = jsonDecode(utf8.decode(response.bodyBytes));
+          mensajeServidor = data['detail']?.toString();
+        } catch (_) {}
+
         final int intentos =
             (prefs.getInt('${clave}_intentos_fallidos') ?? 0) + 1;
 
@@ -100,7 +106,8 @@ class ApiService {
 
         await prefs.setInt('${clave}_intentos_fallidos', intentos);
         final int restantes = 5 - intentos;
-        return 'Usuario o contraseña incorrectos. Te quedan $restantes intentos.';
+        return mensajeServidor ?? 
+            'Usuario o contraseña incorrectos. Te quedan $restantes intentos.';
       } else {
         return 'Error del servidor (${response.statusCode})';
       }
