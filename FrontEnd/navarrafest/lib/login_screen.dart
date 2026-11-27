@@ -17,6 +17,8 @@ class _LoginScreenState extends State<LoginScreen> {
       TextEditingController();
   final TextEditingController _nuevaPassRecuperacionController =
       TextEditingController();
+  final TextEditingController _confirmarNuevaPassRecuperacionController =
+      TextEditingController();
   bool _cargando = false;
 
   @override
@@ -26,6 +28,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _emailRecuperacionController.dispose();
     _codigoRecuperacionController.dispose();
     _nuevaPassRecuperacionController.dispose();
+    _confirmarNuevaPassRecuperacionController.dispose();
     super.dispose();
   }
 
@@ -40,6 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
         : '';
     _codigoRecuperacionController.clear();
     _nuevaPassRecuperacionController.clear();
+    _confirmarNuevaPassRecuperacionController.clear();
 
     bool codigoEnviado = false;
     bool enviando = false;
@@ -91,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Text(
                       codigoEnviado
-                          ? 'Revisa tu bandeja e introduce el código de 6 dígitos junto con tu nueva contraseña.'
+                          ? 'Revisa tu bandeja e introduce el código de 6 dígitos junto con tu nueva contraseña dos veces.'
                           : 'Introduce el correo electrónico de tu cuenta y te enviaremos un código de verificación.',
                       style: TextStyle(fontSize: 13, color: Colors.grey[700]),
                     ),
@@ -161,6 +165,32 @@ class _LoginScreenState extends State<LoginScreen> {
                           helperMaxLines: 2,
                           prefixIcon: Icon(
                             Icons.lock_outline,
+                            color: Colors.red.shade800,
+                          ),
+                          filled: true,
+                          fillColor: Colors.grey.shade100,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(
+                              color: Colors.red.shade800,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _confirmarNuevaPassRecuperacionController,
+                        enabled: !enviando,
+                        obscureText: true,
+                        decoration: InputDecoration(
+                          labelText: 'Repetir nueva contraseña',
+                          prefixIcon: Icon(
+                            Icons.lock_reset_rounded,
                             color: Colors.red.shade800,
                           ),
                           filled: true,
@@ -252,11 +282,22 @@ class _LoginScreenState extends State<LoginScreen> {
                           final nuevaPass = _nuevaPassRecuperacionController
                               .text
                               .trim();
+                          final confirmarNuevaPass =
+                              _confirmarNuevaPassRecuperacionController.text
+                                  .trim();
 
                           if (codigo.length < 6) {
                             setModalState(() {
                               errorLocal =
                                   'Introduce el código de 6 dígitos completo.';
+                            });
+                            return;
+                          }
+
+                          if (nuevaPass != confirmarNuevaPass) {
+                            setModalState(() {
+                              errorLocal =
+                                  'Las contraseñas no coinciden. Verifícalas.';
                             });
                             return;
                           }
@@ -362,7 +403,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Tarjeta principal del formulario
                   Container(
                     padding: const EdgeInsets.all(32.0),
                     decoration: BoxDecoration(
@@ -405,7 +445,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 32),
 
-                        // Campo Usuario
                         TextField(
                           controller: _usernameController,
                           decoration: InputDecoration(
@@ -431,7 +470,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Campo Contraseña
                         TextField(
                           controller: _passwordController,
                           obscureText: true,
@@ -458,7 +496,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 6),
 
-                        // Enlace "¿Has olvidado tu contraseña?"
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
@@ -485,7 +522,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 22),
 
-                        // Botón Entrar
                         ElevatedButton(
                           onPressed: _cargando
                               ? null
@@ -573,7 +609,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Bloque inferior para registro
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16.0,
