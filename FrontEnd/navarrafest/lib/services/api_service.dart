@@ -511,6 +511,12 @@ class ApiService {
         return {'ok': false, 'bloqueado': true, 'mensaje': detail};
       }
 
+      // Si el código ha caducado, devolvemos el mensaje del servidor sin contar intento fallido
+      if (detail.toLowerCase().contains('caducado') ||
+          detail.toLowerCase().contains('expirado')) {
+        return {'ok': false, 'bloqueado': false, 'mensaje': detail};
+      }
+
       final int intentos =
           (prefs.getInt('verificacion_intentos_fallidos') ?? 0) + 1;
 
@@ -522,8 +528,7 @@ class ApiService {
         return {
           'ok': false,
           'bloqueado': true,
-          'mensaje':
-              'Has superado el límite de 5 intentos. Bloqueado durante 10 minutos.',
+          'mensaje': 'Has superado el límite de 5 intentos. Bloqueado durante 10 minutos.',
         };
       }
 
@@ -542,7 +547,6 @@ class ApiService {
       };
     }
   }
-  
 
   // OBTENER TODAS LAS FIESTAS SIN FILTRAR (GET /fiestas/todas, CON TOKEN)
   static Future<List<dynamic>?> obtenerTodasLasFiestas() async {

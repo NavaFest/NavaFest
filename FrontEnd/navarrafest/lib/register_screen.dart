@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:navarrafest/services/api_service.dart';
@@ -33,6 +35,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
+  @override
+  void dispose() {
+    _firstNameController.dispose();
+    _firstLastNameController.dispose();
+    _secondLastNameController.dispose();
+    _emailController.dispose();
+    _usernameController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
+
   // MODAL MODERNO CON 6 BLOQUES INDEPENDIENTES Y LLAMADA UNIFICADA
   void _mostrarDialogoCodigoVerificacion(
     String email,
@@ -49,13 +63,61 @@ class _RegisterScreenState extends State<RegisterScreen> {
       (index) => TextEditingController(),
     );
     final List<FocusNode> focusNodes = List.generate(6, (index) => FocusNode());
+    final List<FocusNode> listenerFocusNodes = List.generate(
+      6,
+      (index) => FocusNode(),
+    );
+
+    const int duracionTotalSegundos = 600;
+    final Stopwatch stopwatch = Stopwatch()..start();
+    int segundosRestantes = duracionTotalSegundos;
+    Timer? timer;
+    bool timerIniciado = false;
+
+    String formatearTiempo(int totalSegundos) {
+      final mins = (totalSegundos ~/ 60).toString().padLeft(2, '0');
+      final segs = (totalSegundos % 60).toString().padLeft(2, '0');
+      return '$mins:$segs';
+    }
 
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
-          builder: (dialogContext, setState) {
+          builder: (dialogContext, setModalState) {
+            if (!timerIniciado) {
+              timerIniciado = true;
+              timer = Timer.periodic(const Duration(seconds: 1), (t) {
+                final restantes =
+                    duracionTotalSegundos - stopwatch.elapsed.inSeconds;
+                if (restantes <= 0) {
+                  stopwatch.stop();
+                  t.cancel();
+                  if (dialogContext.mounted) {
+                    Navigator.of(dialogContext).pop();
+                  }
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: const Text(
+                          'El código ha caducado. Pulsa "Crear cuenta" para solicitar uno nuevo.',
+                        ),
+                        backgroundColor: Colors.red.shade800,
+                        duration: const Duration(seconds: 5),
+                      ),
+                    );
+                  }
+                } else if (dialogContext.mounted) {
+                  setModalState(() {
+                    segundosRestantes = restantes;
+                  });
+                }
+              });
+            }
+
+            final bool pocoTiempo = segundosRestantes <= 60;
+
             return AlertDialog(
               insetPadding: const EdgeInsets.symmetric(
                 horizontal: 20,
@@ -114,7 +176,43 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       color: Colors.black87,
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pocoTiempo
+                          ? Colors.red.shade50
+                          : Colors.grey.shade100,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.timer_outlined,
+                          size: 16,
+                          color: pocoTiempo
+                              ? Colors.red.shade800
+                              : Colors.grey.shade700,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Caduca en ${formatearTiempo(segundosRestantes)}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: pocoTiempo
+                                ? Colors.red.shade800
+                                : Colors.grey.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(6, (index) {
@@ -123,7 +221,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           height: 52,
                           child: KeyboardListener(
-                            focusNode: FocusNode(),
+                            focusNode: listenerFocusNodes[index],
                             onKeyEvent: (KeyEvent event) {
                               if (event is KeyDownEvent) {
                                 if (event.logicalKey ==
@@ -191,7 +289,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     Expanded(
                       child: TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        onPressed: () {
+                          stopwatch.stop();
+                          timer?.cancel();
+                          Navigator.of(dialogContext).pop();
+                        },
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(
@@ -228,7 +330,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           }
 
                           try {
-                            // LLAMADA ÚNICA AL ENDPOINT UNIFICADO DE VERIFICACIÓN Y REGISTRO
                             final resultado =
                                 await ApiService.verificarYRegistrarConBloqueo(
                                   email: email,
@@ -243,9 +344,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 );
 
                             if (resultado['ok'] == true) {
+                              stopwatch.stop();
+                              timer?.cancel();
                               if (dialogContext.mounted) {
-                                Navigator.of(dialogContext)
-                                    .pop(); // Cierra el modal
+                                Navigator.of(dialogContext).pop();
                               }
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -256,10 +358,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                     backgroundColor: Colors.green,
                                   ),
                                 );
-                                Navigator.pop(context); // Vuelve al Login
+                                Navigator.pop(context);
                               }
                             } else if (resultado['bloqueado'] == true) {
-                              // 5.º fallo: cierra la ventanita y te quedas en Crear cuenta con los datos
+                              stopwatch.stop();
+                              timer?.cancel();
                               if (dialogContext.mounted) {
                                 Navigator.of(dialogContext).pop();
                               }
@@ -273,7 +376,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 );
                               }
                             } else {
-                              // Fallos 1 a 4: avisa de los intentos restantes sin cerrar el modal
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
@@ -316,7 +418,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
           },
         );
       },
-    );
+    ).then((_) {
+      timer?.cancel();
+      for (final c in controllers) {
+        c.dispose();
+      }
+      for (final f in focusNodes) {
+        f.dispose();
+      }
+      for (final lf in listenerFocusNodes) {
+        lf.dispose();
+      }
+    });
   }
 
   Future<void> _selectBirthDate(BuildContext context) async {

@@ -23,6 +23,8 @@ import requests
 import random
 from pydantic import BaseModel, EmailStr
 
+
+
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 SECRET_KEY = os.getenv("SECRET_KEY")
@@ -52,6 +54,8 @@ class RegistroConCodigoRequest(BaseModel):
     sexo: str
     fecha_nacimiento: str
 
+
+TIEMPO_BLOQUEO_SEGUNDOS = 600  # 10 minutos
 MAX_INTENTOS_CODIGO = 5
 _intentos_codigo: dict[str, dict] = {}
 
@@ -103,12 +107,41 @@ def _limpiar_fallos_codigo(request: Request):
     clave = _obtener_ip_cliente(request)
     _intentos_codigo.pop(clave, None)
 
+
+def _validar_codigo_o_error(email: str, codigo_ingresado: str, request: Request):
+    _verificar_bloqueo_codigo(request)
+
+    entrada = codigos_verificacion.get(email)
+    if not entrada:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se ha solicitado ningún código para este correo."
+        )
+
+    if time.time() > entrada["expira_en"]:
+        del codigos_verificacion[email]
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El código de verificación ha caducado. Solicita uno nuevo."
+        )
+
+    if entrada["codigo"] != codigo_ingresado.strip():
+        _registrar_fallo_codigo(request)
+
+    _limpiar_fallos_codigo(request)
+    del codigos_verificacion[email]
+
+
+
 @router.post("/solicitar-codigo")
 async def solicitar_codigo(datos: EmailRequest, request: Request):
     _verificar_bloqueo_codigo(request)
 
     codigo_aleatorio = str(random.randint(100000, 999999))
-    codigos_verificacion[datos.email] = codigo_aleatorio
+    codigos_verificacion[datos.email] = {
+        "codigo": codigo_aleatorio,
+        "expira_en": time.time() + TIEMPO_BLOQUEO_SEGUNDOS,
+    }
 
     url = "https://api.sendgrid.com/v3/mail/send"
     headers = {
@@ -128,6 +161,7 @@ async def solicitar_codigo(datos: EmailRequest, request: Request):
                         <h2>¡Bienvenido a NavaFest! </h2>
                         <p>Tu código de verificación para completar el registro es:</p>
                         <h1 style="color: #E51400; letter-spacing: 5px;">{codigo_aleatorio}</h1>
+                        <p style="color: #666; font-size: 13px;">Este código caduca en 10 minutos.</p>
                         <p>Si no has solicitado este correo, puedes ignorar este mensaje.</p>
                     </div>
                 """
@@ -148,40 +182,13 @@ async def solicitar_codigo(datos: EmailRequest, request: Request):
 
 @router.post("/verificar-codigo")
 def verificar_codigo(datos: CodigoVerificationRequest, request: Request):
-    _verificar_bloqueo_codigo(request)
-
-    codigo_guardado = codigos_verificacion.get(datos.email)
-
-    if not codigo_guardado:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No se ha solicitado ningún código para este correo o ha expirado."
-        )
-
-    if codigo_guardado != datos.codigo.strip():
-        _registrar_fallo_codigo(request)
-
-    _limpiar_fallos_codigo(request)
-    del codigos_verificacion[datos.email]
+    _validar_codigo_o_error(datos.email, datos.codigo, request)
     return {"mensaje": "Correo verificado correctamente."}
+
 
 @router.post("/verificar-y-registrar", response_model=UsuarioOut)
 def verificar_y_registrar(datos: RegistroConCodigoRequest, request: Request):
-    _verificar_bloqueo_codigo(request)
-
-    codigo_guardado = codigos_verificacion.get(datos.email)
-
-    if not codigo_guardado:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No se ha solicitado ningún código para este correo o ha expirado."
-        )
-
-    if codigo_guardado != datos.codigo.strip():
-        _registrar_fallo_codigo(request)
-
-    _limpiar_fallos_codigo(request)
-    del codigos_verificacion[datos.email]
+    _validar_codigo_o_error(datos.email, datos.codigo, request)
 
     db = SessionLocal()
     ya_existe = db.query(Usuario).filter(Usuario.email == datos.email).first()
@@ -223,6 +230,7 @@ def _obtener_ip_cliente(request: Request) -> str:
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "desconocida"
+
 
 @router.post("/login", response_model=TokenOut)
 def login(datos: LoginRequest, request: Request):
@@ -412,3 +420,4 @@ def eliminar_mi_cuenta(usuario: Usuario = Depends(get_usuario_actual)):
         return {"eliminado": True, "mensaje": "Cuenta eliminada permanentemente"}
     finally:
         db.close()
+
