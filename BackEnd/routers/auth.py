@@ -40,6 +40,7 @@ _intentos_fallidos_login: dict[tuple[str, str], dict] = {}
 
 class EmailRequest(BaseModel):
     email: EmailStr
+    nombre_usuario: str | None = None
 
 
 class CodigoVerificationRequest(BaseModel):
@@ -70,9 +71,13 @@ class RecuperarConfirmarRequest(BaseModel):
 
 
 def _obtener_ip_cliente(request: Request) -> str:
+    for cabecera in ("cf-connecting-ip", "true-client-ip"):
+        ip = request.headers.get(cabecera)
+        if ip:
+            return ip.strip()
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        return forwarded.split(",")[-1].strip()
     return request.client.host if request.client else "desconocida"
 
 
@@ -201,6 +206,9 @@ async def solicitar_codigo(datos: EmailRequest, request: Request):
     db = SessionLocal()
     try:
         usuario_existente = db.query(Usuario).filter(Usuario.email == email_limpio).first()
+        nombre_ocupado = None
+        if datos.nombre_usuario:
+            nombre_ocupado = db.query(Usuario).filter(Usuario.nombre_usuario == datos.nombre_usuario.strip()).first()
     finally:
         db.close()
 
@@ -208,6 +216,12 @@ async def solicitar_codigo(datos: EmailRequest, request: Request):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Este correo electrónico ya está registrado.",
+        )
+
+    if nombre_ocupado:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ese nombre de usuario ya está en uso.",
         )
 
     codigo_aleatorio = str(random.randint(100000, 999999))
@@ -264,7 +278,6 @@ def verificar_codigo(datos: CodigoVerificationRequest, request: Request):
 @router.post("/verificar-y-registrar", response_model=UsuarioOut)
 def verificar_y_registrar(datos: RegistroConCodigoRequest, request: Request):
     _validar_password_segura(datos.contrasena)
-    _validar_codigo_o_error(datos.email, datos.codigo, request)
 
     email_limpio = datos.email.strip().lower()
     usuario_limpio = datos.nombre_usuario.strip()
@@ -280,6 +293,8 @@ def verificar_y_registrar(datos: RegistroConCodigoRequest, request: Request):
         )
         if nombre_ocupado:
             raise HTTPException(status_code=400, detail="Nombre de usuario ya registrado")
+
+        _validar_codigo_o_error(email_limpio, datos.codigo, request)
 
         hash_bytes = bcrypt.hashpw(datos.contrasena.encode("utf-8"), bcrypt.gensalt())
 

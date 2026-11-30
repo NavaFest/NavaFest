@@ -7,6 +7,7 @@ from models import Usuario, Asistencia, Fiesta, Municipio
 from schemas import (
     AdminUsuarioCreate, AdminUsuarioOut, UsuarioUpdate, CambioRol,
     FiestaCreate, FiestaUpdate, FiestaOut, FiestaEditadaOut,
+    MunicipioCreate, MunicipioUpdate,
 )
 from seguridad import get_admin_actual  
 
@@ -277,10 +278,10 @@ def obtener_estadisticas_admin(admin: Usuario = Depends(get_admin_actual)):
 #admin -> municipios
 
 @router.post("/municipios/")  # POST /admin/municipios/  crear un municipio
-def crear_municipio(datos: dict, admin: Usuario = Depends(get_admin_actual)):
+def crear_municipio(datos: MunicipioCreate, admin: Usuario = Depends(get_admin_actual)):
     db = SessionLocal()
     try:
-        nombre = str(datos.get("nombre_municipio", "")).strip()
+        nombre = datos.nombre_municipio.strip()
         if not nombre:
             raise HTTPException(status_code=400, detail="El nombre del municipio no puede estar vacio")
 
@@ -290,8 +291,8 @@ def crear_municipio(datos: dict, admin: Usuario = Depends(get_admin_actual)):
 
         nuevo = Municipio(
             nombre_municipio=nombre,
-            latitud=datos.get("latitud"),
-            longitud=datos.get("longitud"),
+            latitud=datos.latitud,
+            longitud=datos.longitud,
         )
         db.add(nuevo)
         db.commit()
@@ -302,15 +303,15 @@ def crear_municipio(datos: dict, admin: Usuario = Depends(get_admin_actual)):
 
 
 @router.put("/municipios/{id_municipio}")  # PUT /admin/municipios/3  editar un municipio
-def editar_municipio(id_municipio: int, datos: dict, admin: Usuario = Depends(get_admin_actual)):
+def editar_municipio(id_municipio: int, datos: MunicipioUpdate, admin: Usuario = Depends(get_admin_actual)):
     db = SessionLocal()
     try:
         municipio = db.query(Municipio).filter(Municipio.id_municipio == id_municipio).first()
         if municipio is None:
             raise HTTPException(status_code=404, detail="Municipio no encontrado")
 
-        if "nombre_municipio" in datos and datos["nombre_municipio"] is not None:
-            nombre = str(datos["nombre_municipio"]).strip()
+        if datos.nombre_municipio is not None:
+            nombre = datos.nombre_municipio.strip()
             if not nombre:
                 raise HTTPException(status_code=400, detail="El nombre del municipio no puede estar vacio")
 
@@ -323,10 +324,10 @@ def editar_municipio(id_municipio: int, datos: dict, admin: Usuario = Depends(ge
 
             municipio.nombre_municipio = nombre
 
-        if "latitud" in datos:
-            municipio.latitud = datos["latitud"]
-        if "longitud" in datos:
-            municipio.longitud = datos["longitud"]
+        if "latitud" in datos.model_fields_set:
+            municipio.latitud = datos.latitud
+        if "longitud" in datos.model_fields_set:
+            municipio.longitud = datos.longitud
 
         db.commit()
         db.refresh(municipio)

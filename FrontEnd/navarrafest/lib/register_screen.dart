@@ -541,20 +541,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             return;
                           }
 
-                          final avisoBloqueo =
-                              await ApiService.comprobarBloqueoVerificacion();
-                          if (avisoBloqueo != null) {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(avisoBloqueo),
-                                  backgroundColor: Colors.red.shade800,
-                                ),
-                              );
-                            }
-                            return;
-                          }
-
                           setState(() {
                             _cargando = true;
                           });
@@ -565,6 +551,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           final errorEnvio =
                               await ApiService.solicitarCodigoVerificacion(
                                 email,
+                                usuario,
                               );
 
                           if (mounted) {

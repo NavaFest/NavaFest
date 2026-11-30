@@ -41,8 +41,6 @@ class ApiService {
   static String _claveLogin(String usuario) =>
       'login_${usuario.trim().toLowerCase()}';
 
-  static String _claveVerificacion(String email) =>
-      'verif_${email.trim().toLowerCase()}';
 
   // INICIAR SESIÓN (POST)
   static Future<String?> login(String usuario, String contrasena) async {
@@ -430,12 +428,12 @@ class ApiService {
   // Petición para solicitar el envío del código de 6 dígitos al correo
   // Petición para solicitar el envío del código de 6 dígitos al correo
   // Devuelve null si se envió bien, o el mensaje de error si falla (p. ej. email ya registrado)
-  static Future<String?> solicitarCodigoVerificacion(String email) async {
+  static Future<String?> solicitarCodigoVerificacion(String email, String nombreUsuario) async {
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/auth/solicitar-codigo'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'email': email}),
+        body: jsonEncode({'email': email, 'nombre_usuario': nombreUsuario}),
       );
       if (response.statusCode == 200) {
         return null;
@@ -512,24 +510,6 @@ class ApiService {
   }
 
   // Comprueba si el usuario está bloqueado por fallar 5 veces el código de correo
-  static Future<String?> comprobarBloqueoVerificacion([String? email]) async {
-    final prefs = await SharedPreferences.getInstance();
-    final String clave = _claveVerificacion(email ?? '');
-    final int ahoraMs = DateTime.now().millisecondsSinceEpoch;
-    final int bloqueadoHastaMs = prefs.getInt('${clave}_bloqueado_hasta') ?? 0;
-
-    if (bloqueadoHastaMs > ahoraMs) {
-      final int mins = ((bloqueadoHastaMs - ahoraMs) / 60000).ceil();
-      return 'Has superado el límite de intentos. Inténtalo de nuevo en $mins min.';
-    }
-
-    if (bloqueadoHastaMs > 0 && bloqueadoHastaMs <= ahoraMs) {
-      await prefs.remove('${clave}_bloqueado_hasta');
-      await prefs.setInt('${clave}_intentos_fallidos', 0);
-    }
-    return null;
-  }
-
   // Verifica el código y registra al usuario controlando los 5 intentos / 10 min
   static Future<Map<String, dynamic>> verificarYRegistrarConBloqueo({
     required String email,
@@ -542,13 +522,6 @@ class ApiService {
     required String sexo,
     required String fechaNacimiento,
   }) async {
-    final avisoBloqueo = await comprobarBloqueoVerificacion(email);
-    if (avisoBloqueo != null) {
-      return {'ok': false, 'bloqueado': true, 'mensaje': avisoBloqueo};
-    }
-
-    final prefs = await SharedPreferences.getInstance();
-    final String clave = _claveVerificacion(email);
     try {
       final response = await http.post(
         Uri.parse('$baseUrl/auth/verificar-y-registrar'),
@@ -569,8 +542,6 @@ class ApiService {
       );
 
       if (response.statusCode == 200 || response.statusCode == 201) {
-        await prefs.remove('${clave}_bloqueado_hasta');
-        await prefs.setInt('${clave}_intentos_fallidos', 0);
         return {'ok': true, 'bloqueado': false, 'mensaje': null};
       }
 
@@ -582,39 +553,8 @@ class ApiService {
         }
       } catch (_) {}
 
-      // Si el error es porque el email o usuario ya existen, no lo contamos como código erróneo
-      if (detail.contains('ya registrado')) {
-        return {'ok': false, 'bloqueado': true, 'mensaje': detail};
-      }
-
-      // Si el código ha caducado, devolvemos el mensaje del servidor sin contar intento fallido
-      if (detail.toLowerCase().contains('caducado') ||
-          detail.toLowerCase().contains('expirado')) {
-        return {'ok': false, 'bloqueado': false, 'mensaje': detail};
-      }
-
-      final int intentos =
-          (prefs.getInt('${clave}_intentos_fallidos') ?? 0) + 1;
-
-      if (response.statusCode == 429 || intentos >= 5) {
-        final int finBloqueo =
-            DateTime.now().millisecondsSinceEpoch + (10 * 60 * 1000);
-        await prefs.setInt('${clave}_bloqueado_hasta', finBloqueo);
-        await prefs.setInt('${clave}_intentos_fallidos', 5);
-        return {
-          'ok': false,
-          'bloqueado': true,
-          'mensaje': 'Has superado el límite de 5 intentos. Bloqueado durante 10 minutos.',
-        };
-      }
-
-      await prefs.setInt('${clave}_intentos_fallidos', intentos);
-      final int restantes = 5 - intentos;
-      return {
-        'ok': false,
-        'bloqueado': false,
-        'mensaje': 'Código incorrecto. Te quedan $restantes intentos.',
-      };
+      final bloqueado = response.statusCode == 429 || detail.contains('ya registrado');
+      return {'ok': false, 'bloqueado': bloqueado, 'mensaje': detail};
     } catch (e) {
       return {
         'ok': false,
