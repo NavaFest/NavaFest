@@ -92,8 +92,7 @@ La API REST se expone sobre HTTPS en `https://navafest.onrender.com` e intercamb
 ## 👥 Autores y Contexto Académico
 
 Proyecto desarrollado en el marco de la asignatura **Aplicaciones Sobre Redes de Ordenadores** (4.º Grado en Ingeniería Informática — UPNA) por:
-
-**Jon Guardia**
-**Javier Larrea**
-**Álvaro Múgica**
-**Xabier Villegas**
+- **Jon Guardia**
+- **Javier Larrea**
+- **Álvaro Múgica**
+- **Xabier Villegas**
