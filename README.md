@@ -59,20 +59,35 @@ El sistema sigue una arquitectura cliente-servidor multicapa desacoplada sobre *
 
 ```text
 navarrafest/
-├── backend/              # API REST en Python (FastAPI), autenticación, rutas y panel admin
-├── lib/                  # Código fuente del cliente en Flutter / Dart
-│   ├── models/           # Modelos de datos (FiestaItem, MunicipioItem)
-│   ├── services/         # Servicios HTTP (ApiService, AdminService) y gestión de sesión
-│   ├── screens/          # Vistas principales (mapa, lista, mis fiestas, cómo llegar, perfil, admin)
-│   └── widgets/          # Componentes reutilizables (FiestaCard, calendario, modales)
-├── assets/               # Recursos estáticos y cartografía local (navarra.geojson, imágenes)
-├── docs/                 # Diagramas y documentación visual del repositorio
-├── android/              # Configuración de compilación nativa Android (.apk)
-├── web/                  # Configuración y soporte Web / PWA
-├── pubspec.yaml          # Dependencias y configuración del proyecto Flutter
-└── README.md
-````
+├── docs/                            # Diagramas y recursos visuales (arquitectura.png, App Logo.jpeg)
+├── src/
+│   ├── BackEnd/                     # API REST en Python (FastAPI) y conexión a Supabase
+│   │   ├── SQL/                     # Scripts y consultas SQL
+│   │   ├── routers/                 # Endpoints modulares (auth, fiestas, municipios, rutas, admin)
+│   │   ├── database.py              # Conexión SQLAlchemy (PostgreSQL) y cliente Supabase
+│   │   ├── main.py                  # Punto de entrada de la aplicación FastAPI
+│   │   ├── models.py                # Modelos ORM (Usuario, Municipio, Fiesta, Asistencia)
+│   │   ├── schemas.py               # Esquemas de validación y respuesta (Pydantic)
+│   │   ├── seguridad.py             # Gestión de JWT, hashing y control de roles
+│   │   ├── requirements.txt         # Dependencias de Python
+│   │   └── requisitosRender.txt     # Requisitos específicos para despliegue en Render
+│   └── FrontEnd/
+│       └── navarrafest/             # Cliente multiplataforma en Flutter / Dart
+│           ├── android/             # Configuración de compilación nativa Android (.apk)
+│           ├── assets/              # Recursos estáticos y cartografía (navarra.geojson, imágenes)
+│           ├── ios/                 # Estructura base de iOS
+│           ├── lib/                 # Código fuente Dart (pantallas, servicios, modelos, widgets)
+│           ├── test/                # Pruebas automatizadas
+│           ├── web/                 # Configuración y soporte Web / PWA
+│           ├── firebase.json        # Configuración de Firebase Hosting
+│           ├── .firebaserc          # Proyecto vinculado de Firebase
+│           ├── pubspec.yaml         # Dependencias y configuración de Flutter
+│           ├── pubspec.lock         # Versiones resueltas de dependencias
+│           └── Wireframe NavaFest.drawio.xml  # Diseño de pantallas / wireframes
+├── .gitignore                       # Reglas de exclusión de Git
+└── README.md                        # Documentación principal del proyecto
 
+``
 ---
 
 ## 🔌 Endpoints Principales de la API
