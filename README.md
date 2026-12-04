@@ -1,6 +1,6 @@
-# 🎊 NavarraFest 🔴⚪
+# 🎊 NavaFest 🔴⚪
 
-**NavarraFest** es una aplicación multiplataforma desarrollada con **Flutter**, **FastAPI** y **PostgreSQL (Supabase)** para descubrir, geolocalizar y organizar la asistencia a las festividades y eventos locales de los municipios de Navarra.
+**NavaFest** es una aplicación multiplataforma desarrollada con **Flutter**, **FastAPI** y **PostgreSQL (Supabase)** para descubrir, geolocalizar y organizar la asistencia a las festividades y eventos locales de los municipios de Navarra.
 
 Centraliza en una interfaz móvil y web accesible en español (`es_ES`) el calendario festivo, la cartografía interactiva con el contorno foral (`navarra.geojson`), el cálculo de distancias y tiempos reales por carretera mediante **OSRM** y el acceso directo a **Google Maps**.
 
@@ -30,9 +30,10 @@ Centraliza en una interfaz móvil y web accesible en español (`es_ES`) el calen
 
 ## 📲 Descarga y Acceso (Lanzamiento)
 
-- **Android (`.apk`):** Descarga directa desde [GitHub Releases](https://github.com/Mugica-Alvaro/TU_REPO/releases/latest) (requiere permitir la instalación desde el navegador/fuentes externas en Android).
-- **iOS / Web (Web App / PWA):** Acceso desde navegador en [`URL_DE_TU_WEB_APP`](https://URL_DE_TU_WEB_APP); en iPhone/iPad puede anclarse a la pantalla de inicio desde Safari mediante **Compartir → Añadir a pantalla de inicio**.
+- **Android (`.apk`):** Descarga directa desde GitHub Releases (https://github.com/Mugica-Alvaro/TU_REPO/releases/latest) (requiere permitir la instalación desde el navegador/fuentes externas en Android).
+- **iOS / Web (Web App / PWA):** Acceso desde navegador en (https://navafest-web-3fb6a.web.app/); en iPhone/iPad puede anclarse a la pantalla de inicio desde Safari mediante **Compartir → Añadir a pantalla de inicio**.
 
+> **Nota sobre iOS:** Para compilar y desplegar una app nativa en iOS se requiere un equipo Mac con **macOS** y **Xcode** actualizados acordes al SDK y cuenta de desarrollador de Apple; como alternativa multiplataforma, la aplicación puede utilizarse como **Web App (PWA)** en el navegador móvil.
 ---
 
 ## 🏗️ Arquitectura y Tecnologías Utilizadas
@@ -45,39 +46,6 @@ El sistema sigue una arquitectura cliente-servidor multicapa desacoplada sobre *
 | **Backend (API REST)** | Python, FastAPI, Render (`https://navafest.onrender.com`) | Autenticación JWT, validación de reglas de negocio, rutas/OSRM, administración y orquestación de datos. |
 | **Base de Datos** | PostgreSQL en Supabase | Persistencia relacional de `municipios`, `fiestas`, `usuarios` y `asistencias`. |
 | **Servicios Externos** | OpenStreetMap, OSRM, Google Maps, SendGrid API | Teselas cartográficas, cálculo de rutas por carretera, navegación externa y envío de códigos de verificación. |
-
----
-
-## 🚀 Instalación y Ejecución en Local
-
-### 1. Clonar el repositorio
-```bash
-git clone https://github.com/Mugica-Alvaro/TU_REPO.git
-cd TU_REPO
-```
-
-### 2. Dependencias del cliente Flutter
-Asegúrate de contar con una versión de **Flutter / Dart** compatible con la restricción `environment.sdk` definida en `pubspec.yaml` y ejecuta:
-
-```bash
-flutter pub get
-```
-
-### 3. Ejecutar la aplicación
-- **En navegador / Web:**
-  ```bash
-  flutter run -d chrome
-  ```
-- **En dispositivo Android conectado:**
-  ```bash
-  flutter run
-  ```
-- **Compilar `.apk` de release:**
-  ```bash
-  flutter build apk --release
-  ```
-
-> **Nota sobre iOS:** Para compilar y desplegar una app nativa en iOS se requiere un equipo Mac con **macOS** y **Xcode** actualizados acordes al SDK y cuenta de desarrollador de Apple; como alternativa multiplataforma, la aplicación puede utilizarse como **Web App (PWA)** en el navegador móvil.
 
 ---
 
