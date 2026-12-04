@@ -87,7 +87,7 @@ navarrafest/
 ├── .gitignore                       # Reglas de exclusión de Git
 └── README.md                        # Documentación principal del proyecto
 
-``
+```
 ---
 
 ## 🔌 Endpoints Principales de la API
